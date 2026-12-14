@@ -1,6 +1,6 @@
 /* apps/files.js — file manager. Projects, Experience, Certifications, Skills, Trash.
    Everything renders from data.js; adding an item there adds a folder/entry here. */
-OS.app({ id: 'files', title: 'Files — ~/Projects', icon: '📁', label: 'Projects', sub: '~/Projects', color: '#f9e2af', order: 20, w: 780, h: 520,
+OS.app({ id: 'files', title: 'Files — ~/Projects', icon: '📁', label: 'Projects', sub: '~/Projects', color: '#e8c468', order: 20, w: 780, h: 520,
   onArgs(win, a) { win._go && win._go(a); },
   render(b, win, args) {
     const D = OS.D, esc = OS.esc;
@@ -36,7 +36,7 @@ OS.app({ id: 'files', title: 'Files — ~/Projects', icon: '📁', label: 'Proje
         () => `<div class="flex flex-wrap gap-1.5">${p.stack.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div>`,
         () => `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${(OS.photosOf ? OS.photosOf(p) : []).map((ph, i) => `<button data-open="photos" data-args='{"project":"${p.id}","index":${i}}' class="rounded-lg overflow-hidden aspect-[16/10] bg-surface/50 hover:ring-2 ring-mauve"><img src="${ph.src}" loading="lazy" class="w-full h-full object-cover" alt="${esc(ph.caption || p.name)}"/></button>`).join('')}</div><p class="mt-2 text-[11px] font-mono text-overlay">${(p.images || []).length ? 'click to open in Photos' : 'no screenshots yet · add them in data.js → images'}</p>`];
       const tab = view.querySelector('[data-tab]'); const setT = i => { view.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('bg-surface', x.dataset.t == i)); tab.innerHTML = tabs[i]();
-        tab.querySelectorAll('[data-node]').forEach(n => n.onclick = () => { n.animate([{ boxShadow: '0 0 0 0 #cba6f7' }, { boxShadow: '0 0 0 10px transparent' }], { duration: 500 }); OS.notify('tcpdump', `packet → ${n.dataset.node}: 200 OK in ${3 + Math.floor(Math.random() * 40)}ms`, '📦'); }); };
+        tab.querySelectorAll('[data-node]').forEach(n => n.onclick = () => { n.animate([{ boxShadow: '0 0 0 0 #3daee9' }, { boxShadow: '0 0 0 10px transparent' }], { duration: 500 }); OS.notify('tcpdump', `packet → ${n.dataset.node}: 200 OK in ${3 + Math.floor(Math.random() * 40)}ms`, '📦'); }); };
       view.querySelectorAll('[data-t]').forEach(t => t.onclick = () => setT(+t.dataset.t)); setT(0);
       OS.log(`read case study <span class="text-mauve">${esc(p.name)}</span>`);
     }, `~/Projects/${p.id}/README.md`); };

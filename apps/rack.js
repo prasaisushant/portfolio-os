@@ -5,7 +5,7 @@
    cables are clickable info cards; 📦 Packet journey walks one HTTPS request hop by hop with OSI layers;
    🧱 OSI layers lights up the gear at each layer; 🔌 Cables explains each cable type.
    Kubi patrols the cold aisle. Falls back to a simple list if WebGL / the CDN is unavailable. */
-OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Server Room', sub: '3D data hall', color: '#94e2d5', order: 60, w: 900, h: 580, bodyCls: 'bg-crust',
+OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Server Room', sub: '3D data hall', color: '#3fc9c9', order: 60, w: 900, h: 580, bodyCls: 'bg-crust',
   render(body, win) {
     const D = OS.D, esc = OS.esc;
     body.innerHTML = `<div class="relative h-full overflow-hidden"><div data-stage class="absolute inset-0 cursor-grab touch-none"></div>
@@ -27,12 +27,12 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
       const mob = OS.isMobile();
       const renderer = new THREE.WebGLRenderer({ antialias: !mob }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mob ? 1.5 : 2));
       renderer.domElement.className = 'absolute inset-0 w-full h-full block'; stage.appendChild(renderer.domElement);
-      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0d18); scene.fog = new THREE.Fog(0x0b0d18, 1500, 3600);
+      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0b0b); scene.fog = new THREE.Fog(0x0b0b0b, 1500, 3600);
       const cam = new THREE.PerspectiveCamera(50, 1, 1, 8000);
-      scene.add(new THREE.HemisphereLight(0x8899ff, 0x10101a, .9));
+      scene.add(new THREE.HemisphereLight(0x8ab6ff, 0x101010, .9));
       const key = new THREE.DirectionalLight(0xc8d6ff, 1.1); key.position.set(300, 600, 500); scene.add(key);
       const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-      const sprite = (txt, sub, col = '#cdd6f4', w = 150) => { const t = tex(512, 128, (g) => { g.fillStyle = 'rgba(17,17,27,.82)'; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 496, 112, 26) : g.rect(8, 8, 496, 112); g.fill(); g.strokeStyle = col; g.lineWidth = 4; g.stroke();
+      const sprite = (txt, sub, col = '#eaeaea', w = 150) => { const t = tex(512, 128, (g) => { g.fillStyle = 'rgba(17,17,27,.82)'; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 496, 112, 26) : g.rect(8, 8, 496, 112); g.fill(); g.strokeStyle = col; g.lineWidth = 4; g.stroke();
           g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '800 44px Inter,sans-serif'; g.fillText(txt, 256, sub ? 62 : 80); if (sub) { g.fillStyle = col; g.font = '600 26px JetBrains Mono,monospace'; g.fillText(sub, 256, 100); } });
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(w, w / 4, 1); return s; };
 
@@ -40,14 +40,14 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
       const floorTex = tex(256, 256, (g, w, h) => { g.fillStyle = '#151827'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2b3150'; g.lineWidth = 6; g.strokeRect(0, 0, w, h); g.fillStyle = '#1c2034'; for (let x = 28; x < w; x += 28) for (let y = 28; y < h; y += 28) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } });
       floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(40, 40);
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ map: floorTex })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
-      const grid = new THREE.GridHelper(4000, 40, 0x89b4fa, 0x313a66); grid.material.transparent = true; grid.material.opacity = .25; grid.position.y = .5; scene.add(grid);
+      const grid = new THREE.GridHelper(4000, 40, 0x6cb6ff, 0x313a66); grid.material.transparent = true; grid.material.opacity = .25; grid.position.y = .5; scene.add(grid);
 
 
       /* racks: generic server racks from LEARN.racks */
       const items = ((window.LEARN || {}).racks || []).map(r => ({ ...r, kind: 'rack', col: r.color }));
       const n = items.length, cols = Math.min(4, Math.ceil(n / 2)) || 1, rows = Math.ceil(n / cols), SX = 150, SZ = 300;
       const racks = [], ledMats = [], hits = [];
-      const metal = new THREE.MeshStandardMaterial({ color: 0x1d2030, metalness: .6, roughness: .45 }), dark = new THREE.MeshStandardMaterial({ color: 0x0e0f18, metalness: .3, roughness: .7 });
+      const metal = new THREE.MeshStandardMaterial({ color: 0x1d1d1d, metalness: .6, roughness: .45 }), dark = new THREE.MeshStandardMaterial({ color: 0x0e0e0e, metalness: .3, roughness: .7 });
       items.forEach((it, i) => {
         const r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols);
         const g = new THREE.Group(); g.position.set((c - (inRow - 1) / 2) * SX, 0, (r - (rows - 1) / 2) * SZ); scene.add(g);
@@ -58,15 +58,15 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
         // server units (slide out when the rack is opened)
         const U = Math.max(6, Math.min(12, it.units.length)), units = [];
         for (let u = 0; u < U; u++) { const ug = new THREE.Group(), y = 20 + (U - 1 - u) * (180 / U);
-          const sb = new THREE.Mesh(new THREE.BoxGeometry(54, 180 / U - 4, 74), new THREE.MeshStandardMaterial({ color: 0x2a2e44, metalness: .5, roughness: .4 })); ug.add(sb);
-          const face = new THREE.Mesh(new THREE.BoxGeometry(54, 180 / U - 4, 1), new THREE.MeshStandardMaterial({ color: 0x343a56, metalness: .4, roughness: .5 })); face.position.z = 37.5; ug.add(face);
-          for (let l = 0; l < 4; l++) { const m = new THREE.MeshBasicMaterial({ color: l === 0 ? col : (Math.random() < .5 ? 0x40a02b : 0x89b4fa) }); const led = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 1), m); led.position.set(-20 + l * 6, 0, 38.2); ug.add(led); ledMats.push({ m, base: m.color.clone(), sp: 2 + Math.random() * 6, ph: Math.random() * 7 }); }
+          const sb = new THREE.Mesh(new THREE.BoxGeometry(54, 180 / U - 4, 74), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: .5, roughness: .4 })); ug.add(sb);
+          const face = new THREE.Mesh(new THREE.BoxGeometry(54, 180 / U - 4, 1), new THREE.MeshStandardMaterial({ color: 0x343434, metalness: .4, roughness: .5 })); face.position.z = 37.5; ug.add(face);
+          for (let l = 0; l < 4; l++) { const m = new THREE.MeshBasicMaterial({ color: l === 0 ? col : (Math.random() < .5 ? 0x40a02b : 0x6cb6ff) }); const led = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 1), m); led.position.set(-20 + l * 6, 0, 38.2); ug.add(led); ledMats.push({ m, base: m.color.clone(), sp: 2 + Math.random() * 6, ph: Math.random() * 7 }); }
           const bar = new THREE.Mesh(new THREE.BoxGeometry(22, 2, 1), new THREE.MeshBasicMaterial({ color: col })); bar.position.set(14, 0, 38.2); ug.add(bar);
           ug.position.set(0, y, 0); g.add(ug); units.push({ g: ug, label: it.units[u] ? sprite(it.units[u].slice(0, 22), null, it.col, 90) : null, out: 0 }); }
         units.forEach(u => { if (u.label) { u.label.position.set(78, 0, 40); u.label.visible = false; u.g.add(u.label); } });
         // glass door on a hinge
         const hinge = new THREE.Group(); hinge.position.set(-32, 0, 43); g.add(hinge);
-        const door = new THREE.Mesh(new THREE.BoxGeometry(64, 206, 2), new THREE.MeshStandardMaterial({ color: 0x89b4fa, transparent: true, opacity: .18, metalness: .9, roughness: .1 })); door.position.set(32, 105, 0); hinge.add(door);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(64, 206, 2), new THREE.MeshStandardMaterial({ color: 0x6cb6ff, transparent: true, opacity: .18, metalness: .9, roughness: .1 })); door.position.set(32, 105, 0); hinge.add(door);
         const frame = new THREE.LineSegments(new THREE.EdgesGeometry(door.geometry), new THREE.LineBasicMaterial({ color: col })); frame.position.copy(door.position); hinge.add(frame);
         const label = sprite(`${it.icon} ${it.name.length > 18 ? it.name.slice(0, 17) + '…' : it.name}`, it.sub, it.col); label.position.y = 252; label.scale.multiplyScalar(.85); g.add(label);
         const hit = new THREE.Mesh(new THREE.BoxGeometry(70, 220, 90), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 110; hit.userData.i = i; g.add(hit); hits.push(hit);
@@ -77,7 +77,7 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
       const curves = [];
       for (let i = 0; i < n; i++) { const a = racks[i].g.position, b = racks[(i + 1) % n].g.position;
         curves.push(new THREE.CatmullRomCurve3([new THREE.Vector3(a.x, 212, a.z), new THREE.Vector3(a.x, 300, a.z), new THREE.Vector3((a.x + b.x) / 2, 330, (a.z + b.z) / 2), new THREE.Vector3(b.x, 300, b.z), new THREE.Vector3(b.x, 212, b.z)])); }
-      curves.forEach(cv => scene.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 40, 1.6, 6, false), new THREE.MeshBasicMaterial({ color: 0x45475a }))));
+      curves.forEach(cv => scene.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 40, 1.6, 6, false), new THREE.MeshBasicMaterial({ color: 0x454545 }))));
       const packets = []; const pg = new THREE.SphereGeometry(3.4, 10, 8);
       for (let k = 0; k < n * 4; k++) { const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: racks[k % n].it.col })); scene.add(m); packets.push({ m, c: curves[k % n], t: Math.random(), sp: .15 + Math.random() * .25 }); }
 
@@ -85,14 +85,14 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
       const L = window.LEARN || { devices: {}, cables: [], osi: [], journey: [] };
       const devs = {}, infraHits = [], cableSets = {}, W2 = cols * SX / 2, D2 = rows * SZ / 2;
       const faceTex = (kind, col, title) => tex(256, 64, (g, w, h) => { g.fillStyle = '#262a3e'; g.fillRect(0, 0, w, h); g.fillStyle = col; g.fillRect(0, 0, 6, h);
-        g.fillStyle = '#cdd6f4'; g.font = '600 13px JetBrains Mono,monospace'; g.fillText(title, 14, 18);
-        if (kind === 'ports') for (let r = 0; r < 2; r++) for (let k = 0; k < 16; k++) { g.fillStyle = '#11111b'; g.fillRect(14 + k * 14, 26 + r * 17, 11, 12); g.fillStyle = Math.random() < .7 ? '#a6e3a1' : '#f9e2af'; g.fillRect(16 + k * 14, 27 + r * 17, 3, 2); }
-        if (kind === 'sfp') for (let k = 0; k < 12; k++) { g.fillStyle = '#585b70'; g.fillRect(14 + k * 19, 30, 15, 20); g.fillStyle = '#94e2d5'; g.fillRect(18 + k * 19, 34, 7, 3); }
-        if (kind === 'fw') { g.fillStyle = '#f38ba8'; g.font = '800 22px Inter,sans-serif'; g.fillText('🧱 DENY ALL · ALLOW 443', 14, 50); }
-        if (kind === 'lb') { g.fillStyle = '#89b4fa'; g.font = '700 18px JetBrains Mono,monospace'; g.fillText('POOL web: 3/3 UP  ⚖', 14, 50); }
-        if (kind === 'rtr') { g.fillStyle = '#f9e2af'; g.font = '700 16px JetBrains Mono,monospace'; g.fillText('BGP: 2 peers ESTABLISHED', 14, 48); }
-        if (kind === 'disk') for (let k = 0; k < 12; k++) { g.fillStyle = '#3b3f58'; g.fillRect(8 + k * 20.5, 6, 17, 52); g.fillStyle = Math.random() < .85 ? '#a6e3a1' : '#89b4fa'; g.fillRect(12 + k * 20.5, 50, 4, 3); }
-        if (kind === 'ups') { g.fillStyle = '#0d2b1a'; g.fillRect(14, 24, 150, 32); g.fillStyle = '#a6e3a1'; g.font = '700 15px JetBrains Mono,monospace'; g.fillText('ONLINE  load 42%', 20, 45); } });
+        g.fillStyle = '#eaeaea'; g.font = '600 13px JetBrains Mono,monospace'; g.fillText(title, 14, 18);
+        if (kind === 'ports') for (let r = 0; r < 2; r++) for (let k = 0; k < 16; k++) { g.fillStyle = '#111111'; g.fillRect(14 + k * 14, 26 + r * 17, 11, 12); g.fillStyle = Math.random() < .7 ? '#57d98b' : '#e8c468'; g.fillRect(16 + k * 14, 27 + r * 17, 3, 2); }
+        if (kind === 'sfp') for (let k = 0; k < 12; k++) { g.fillStyle = '#5a5a5a'; g.fillRect(14 + k * 19, 30, 15, 20); g.fillStyle = '#3fc9c9'; g.fillRect(18 + k * 19, 34, 7, 3); }
+        if (kind === 'fw') { g.fillStyle = '#f06a5a'; g.font = '800 22px Inter,sans-serif'; g.fillText('🧱 DENY ALL · ALLOW 443', 14, 50); }
+        if (kind === 'lb') { g.fillStyle = '#6cb6ff'; g.font = '700 18px JetBrains Mono,monospace'; g.fillText('POOL web: 3/3 UP  ⚖', 14, 50); }
+        if (kind === 'rtr') { g.fillStyle = '#e8c468'; g.font = '700 16px JetBrains Mono,monospace'; g.fillText('BGP: 2 peers ESTABLISHED', 14, 48); }
+        if (kind === 'disk') for (let k = 0; k < 12; k++) { g.fillStyle = '#3b3f58'; g.fillRect(8 + k * 20.5, 6, 17, 52); g.fillStyle = Math.random() < .85 ? '#57d98b' : '#6cb6ff'; g.fillRect(12 + k * 20.5, 50, 4, 3); }
+        if (kind === 'ups') { g.fillStyle = '#0d2b1a'; g.fillRect(14, 24, 150, 32); g.fillStyle = '#57d98b'; g.font = '700 15px JetBrains Mono,monospace'; g.fillText('ONLINE  load 42%', 20, 45); } });
       const ringAt = (x, z, r, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 6, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 2, z); m.visible = false; scene.add(m); return m; };
       const addDev = (id, obj, pos, hitSize, col, labelTxt) => { const info = L.devices[id] || {};
         const hit = new THREE.Mesh(new THREE.BoxGeometry(...hitSize), new THREE.MeshBasicMaterial({ visible: false })); hit.position.copy(pos); hit.userData.dev = id; scene.add(hit); infraHits.push(hit);
@@ -105,14 +105,14 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
       const unit = (g, y, h, face, col) => { const u = new THREE.Mesh(new THREE.BoxGeometry(56, h, 74), [metal, metal, metal, metal, new THREE.MeshBasicMaterial({ map: face }), metal]); u.position.set(0, y, 2); g.add(u); return u; };
       // network rack (left of the hall)
       const NX = -W2 - 175, NZ = 0, net = frameRack(NX, NZ, '🌐 Network', '#89dceb');
-      [['patch', 190, 'ports', '#cba6f7', 'PATCH-PANEL-A'], ['router', 160, 'rtr', '#f9e2af', 'EDGE-RTR-01'], ['firewall', 130, 'fw', '#f38ba8', 'FW-CLUSTER-01'], ['lb', 100, 'lb', '#89b4fa', 'LB-01 (L4/L7)'], ['core', 68, 'sfp', '#94e2d5', 'SPINE-01 100G']].forEach(([id, y, kind, col, title]) => {
+      [['patch', 190, 'ports', '#3daee9', 'PATCH-PANEL-A'], ['router', 160, 'rtr', '#e8c468', 'EDGE-RTR-01'], ['firewall', 130, 'fw', '#f06a5a', 'FW-CLUSTER-01'], ['lb', 100, 'lb', '#6cb6ff', 'LB-01 (L4/L7)'], ['core', 68, 'sfp', '#3fc9c9', 'SPINE-01 100G']].forEach(([id, y, kind, col, title]) => {
         unit(net, y, 22, faceTex(kind, col, title), col); addDev(id, net, new THREE.Vector3(NX, y, NZ + 40), [70, 26, 30], col); });
       // storage array + UPS (right of the hall)
-      const SXp = W2 + 175, stor = frameRack(SXp, -70, '', '#f9e2af');
-      for (let k = 0; k < 8; k++) unit(stor, 28 + k * 22, 20, faceTex('disk', '#f9e2af', ''), '#f9e2af');
-      addDev('storage', stor, new THREE.Vector3(SXp, 110, -30), [70, 210, 90], '#f9e2af');
-      const ups = new THREE.Mesh(new THREE.BoxGeometry(70, 110, 80), [metal, metal, metal, metal, new THREE.MeshBasicMaterial({ map: faceTex('ups', '#a6e3a1', 'UPS-A  ·  PDU A+B') }), metal]); ups.position.set(SXp, 55, 90); scene.add(ups);
-      addDev('ups', ups, new THREE.Vector3(SXp, 60, 130), [76, 116, 86], '#a6e3a1');
+      const SXp = W2 + 175, stor = frameRack(SXp, -70, '', '#e8c468');
+      for (let k = 0; k < 8; k++) unit(stor, 28 + k * 22, 20, faceTex('disk', '#e8c468', ''), '#e8c468');
+      addDev('storage', stor, new THREE.Vector3(SXp, 110, -30), [70, 210, 90], '#e8c468');
+      const ups = new THREE.Mesh(new THREE.BoxGeometry(70, 110, 80), [metal, metal, metal, metal, new THREE.MeshBasicMaterial({ map: faceTex('ups', '#57d98b', 'UPS-A  ·  PDU A+B') }), metal]); ups.position.set(SXp, 55, 90); scene.add(ups);
+      addDev('ups', ups, new THREE.Vector3(SXp, 60, 130), [76, 116, 86], '#57d98b');
       // the internet (and you)
       /* ---------- the internet side: laptop → home router → ISP (+ DNS) → backbone → CDN → our edge router ---------- */
       const GX = NX - 270, IX = NX - 520, HX = NX - 760, LX = NX - 960;
@@ -121,31 +121,31 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
       const solid = c => new THREE.MeshStandardMaterial({ color: c, metalness: .3, roughness: .6 });
       const box = (w, h, d, x, y, z, m, par = scene) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); par.add(o); return o; };
       // ISP building with antenna
-      box(80, 130, 70, IX, 65, 0, solid(0x2a2e44)); for (let r2 = 0; r2 < 5; r2++) for (let c2 = 0; c2 < 3; c2++) box(14, 10, 1, IX - 22 + c2 * 22, 20 + r2 * 22, 35.6, new THREE.MeshBasicMaterial({ color: Math.random() < .7 ? 0xf9e2af : 0x313244 }));
-      box(4, 70, 4, IX, 165, 0, metal); const beacon = box(8, 8, 8, IX, 202, 0, new THREE.MeshBasicMaterial({ color: 0xf38ba8 }));
-      addDev('isp', null, new THREE.Vector3(IX, 70, 40), [90, 140, 80], '#fab387');
+      box(80, 130, 70, IX, 65, 0, solid(0x2a2a2a)); for (let r2 = 0; r2 < 5; r2++) for (let c2 = 0; c2 < 3; c2++) box(14, 10, 1, IX - 22 + c2 * 22, 20 + r2 * 22, 35.6, new THREE.MeshBasicMaterial({ color: Math.random() < .7 ? 0xe8c468 : 0x303030 }));
+      box(4, 70, 4, IX, 165, 0, metal); const beacon = box(8, 8, 8, IX, 202, 0, new THREE.MeshBasicMaterial({ color: 0xf06a5a }));
+      addDev('isp', null, new THREE.Vector3(IX, 70, 40), [90, 140, 80], '#f5a25d');
       // DNS hierarchy: resolver, root, TLD, authoritative
-      const DZ = -250, dnsCols = [['resolver', 0x94e2d5, 60], ['root .', 0xf38ba8, 110], ['.np TLD', 0xfab387, 90], ['authoritative', 0xa6e3a1, 75]];
-      dnsCols.forEach(([nm, c, h], k) => { const x = IX - 90 + k * 60; box(36, h, 36, x, h / 2, DZ, solid(0x1d2030)); box(36, 3, 36, x, h + 1, DZ, new THREE.MeshBasicMaterial({ color: c })); const lb = sprite(nm, null, '#' + c.toString(16).padStart(6, '0'), 70); lb.position.set(x, h + 22, DZ); scene.add(lb); });
-      addDev('dns', null, new THREE.Vector3(IX, 70, DZ + 30), [260, 120, 60], '#94e2d5');
+      const DZ = -250, dnsCols = [['resolver', 0x3fc9c9, 60], ['root .', 0xf06a5a, 110], ['.np TLD', 0xf5a25d, 90], ['authoritative', 0x57d98b, 75]];
+      dnsCols.forEach(([nm, c, h], k) => { const x = IX - 90 + k * 60; box(36, h, 36, x, h / 2, DZ, solid(0x1d1d1d)); box(36, 3, 36, x, h + 1, DZ, new THREE.MeshBasicMaterial({ color: c })); const lb = sprite(nm, null, '#' + c.toString(16).padStart(6, '0'), 70); lb.position.set(x, h + 22, DZ); scene.add(lb); });
+      addDev('dns', null, new THREE.Vector3(IX, 70, DZ + 30), [260, 120, 60], '#3fc9c9');
       // CDN edge PoP: a short rack with a cache glow
-      const cdnG = frameRack(GX, 260, '', '#f9e2af'); cdnG.scale.set(.8, .6, .8); for (let k = 0; k < 4; k++) unit(cdnG, 30 + k * 26, 20, faceTex('disk', '#f9e2af', ''), '#f9e2af');
-      addDev('cdn', cdnG, new THREE.Vector3(GX, 70, 290), [60, 140, 80], '#f9e2af');
+      const cdnG = frameRack(GX, 260, '', '#e8c468'); cdnG.scale.set(.8, .6, .8); for (let k = 0; k < 4; k++) unit(cdnG, 30 + k * 26, 20, faceTex('disk', '#e8c468', ''), '#e8c468');
+      addDev('cdn', cdnG, new THREE.Vector3(GX, 70, 290), [60, 140, 80], '#e8c468');
       // home Wi-Fi router with antennas + wifi rings toward the laptop
-      box(50, 12, 34, HX, 6, 0, solid(0x313244)); [-16, 16].forEach(dx => { const a = box(3, 40, 3, HX + dx, 30, -12, metal); a.rotation.z = dx > 0 ? -.2 : .2; });
-      for (let k = 0; k < 3; k++) box(4, 2, 1, HX - 14 + k * 8, 8, 17.2, new THREE.MeshBasicMaterial({ color: 0xa6e3a1 }));
-      addDev('homerouter', null, new THREE.Vector3(HX, 20, 20), [70, 50, 50], '#a6e3a1');
-      const wifi = [0, 1, 2].map(k => { const m = new THREE.Mesh(new THREE.TorusGeometry(20 + k * 22, 1.2, 6, 24, Math.PI * .6), new THREE.MeshBasicMaterial({ color: 0xa6e3a1, transparent: true, opacity: .7 })); m.position.set(HX - 30, 30, 0); m.rotation.set(0, Math.PI / 2, Math.PI / 2 + Math.PI * .7); scene.add(m); return m; });
+      box(50, 12, 34, HX, 6, 0, solid(0x303030)); [-16, 16].forEach(dx => { const a = box(3, 40, 3, HX + dx, 30, -12, metal); a.rotation.z = dx > 0 ? -.2 : .2; });
+      for (let k = 0; k < 3; k++) box(4, 2, 1, HX - 14 + k * 8, 8, 17.2, new THREE.MeshBasicMaterial({ color: 0x57d98b }));
+      addDev('homerouter', null, new THREE.Vector3(HX, 20, 20), [70, 50, 50], '#57d98b');
+      const wifi = [0, 1, 2].map(k => { const m = new THREE.Mesh(new THREE.TorusGeometry(20 + k * 22, 1.2, 6, 24, Math.PI * .6), new THREE.MeshBasicMaterial({ color: 0x57d98b, transparent: true, opacity: .7 })); m.position.set(HX - 30, 30, 0); m.rotation.set(0, Math.PI / 2, Math.PI / 2 + Math.PI * .7); scene.add(m); return m; });
       // your laptop on a little desk
-      box(90, 4, 60, LX, 40, 0, solid(0x45475a)); [-38, 38].forEach(dx => box(4, 38, 50, LX + dx, 19, 0, solid(0x313244)));
-      box(54, 3, 36, LX, 43.5, 4, solid(0x9399b2)); const scr = box(54, 36, 2, LX, 62, -14, new THREE.MeshBasicMaterial({ map: tex(256, 170, (g, w, h) => { g.fillStyle = '#1e1e2e'; g.fillRect(0, 0, w, h); g.fillStyle = '#313244'; g.fillRect(0, 0, w, 26); g.fillStyle = '#cdd6f4'; g.font = '600 16px Inter,sans-serif'; g.fillText('🔒 sushantprasai.com.np', 12, 19); g.fillStyle = '#f5c2e7'; g.fillRect(12, 40, 120, 14); g.fillStyle = '#45475a'; for (let k = 0; k < 4; k++) g.fillRect(12, 66 + k * 22, 200 - k * 30, 10); }) }));
-      scr.rotation.x = -.12; addDev('user', null, new THREE.Vector3(LX, 55, 10), [100, 60, 70], '#cba6f7');
+      box(90, 4, 60, LX, 40, 0, solid(0x454545)); [-38, 38].forEach(dx => box(4, 38, 50, LX + dx, 19, 0, solid(0x303030)));
+      box(54, 3, 36, LX, 43.5, 4, solid(0x939393)); const scr = box(54, 36, 2, LX, 62, -14, new THREE.MeshBasicMaterial({ map: tex(256, 170, (g, w, h) => { g.fillStyle = '#1e1e1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#303030'; g.fillRect(0, 0, w, 26); g.fillStyle = '#eaeaea'; g.font = '600 16px Inter,sans-serif'; g.fillText('🔒 sushantprasai.com.np', 12, 19); g.fillStyle = '#e2a7c9'; g.fillRect(12, 40, 120, 14); g.fillStyle = '#454545'; for (let k = 0; k < 4; k++) g.fillRect(12, 66 + k * 22, 200 - k * 30, 10); }) }));
+      scr.rotation.x = -.12; addDev('user', null, new THREE.Vector3(LX, 55, 10), [100, 60, 70], '#3daee9');
       // a person-sized sign so the zone reads as "the internet"
       const zl = sprite('🌐 The internet', 'outside our data centre', '#89dceb', 120); zl.position.set((LX + GX) / 2, 330, 0); scene.add(zl);
-      const dc = sprite('🏭 Our data centre', 'origin servers', '#cba6f7', 120); dc.position.set(0, 330, 0); scene.add(dc);
+      const dc = sprite('🏭 Our data centre', 'origin servers', '#3daee9', 120); dc.position.set(0, 330, 0); scene.add(dc);
       // a top-of-rack switch on every project rack
-      racks.forEach((r, i) => { const t = new THREE.Mesh(new THREE.BoxGeometry(56, 6, 70), [metal, metal, metal, metal, new THREE.MeshBasicMaterial({ map: faceTex('ports', '#89b4fa', 'ToR') }), metal]); t.position.set(0, 201, 2); r.g.add(t);
-        const wp = r.g.position; addDev('tor', t, new THREE.Vector3(wp.x, 201, wp.z + 40), [66, 10, 30], '#89b4fa'); if (i === 0) devs.tor.pos = new THREE.Vector3(wp.x, 201, wp.z + 40); });
+      racks.forEach((r, i) => { const t = new THREE.Mesh(new THREE.BoxGeometry(56, 6, 70), [metal, metal, metal, metal, new THREE.MeshBasicMaterial({ map: faceTex('ports', '#6cb6ff', 'ToR') }), metal]); t.position.set(0, 201, 2); r.g.add(t);
+        const wp = r.g.position; addDev('tor', t, new THREE.Vector3(wp.x, 201, wp.z + 40), [66, 10, 30], '#6cb6ff'); if (i === 0) devs.tor.pos = new THREE.Vector3(wp.x, 201, wp.z + 40); });
       racks.forEach(r => { const p2 = r.g.position; devs['rack:' + r.it.id] = { pos: new THREE.Vector3(p2.x, 110, p2.z + 40), rings: [ringAt(p2.x, p2.z, 52, r.it.col)], labels: [] }; });
       devs.web = devs['rack:app'] || devs[Object.keys(devs).find(k => k.startsWith('rack:'))];
       // cables: tube + fat invisible hit tube, grouped by type
@@ -157,51 +157,51 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
       addCable('sm', [[HX + 25, 6, 0], [(HX + IX) / 2, 4, 30], [IX - 40, 10, 20]], 2);                    // home fiber → ISP
       addCable('cat6', [[IX - 30, 40, -35], [IX - 30, 20, DZ + 60], [IX - 90, 20, DZ + 20]], 1.6);       // ISP → its DNS resolver
       addCable('sm', [[GX, 118, 50], [GX, 60, 180], [GX, 60, 240]], 2);                                    // backbone → CDN PoP
-      [cableSets.sm[1], cableSets.sm[2], cableSets.sm[0]].forEach(({ cv }) => { for (let q = 0; q < 2; q++) { const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0xf9e2af })); scene.add(m); packets.push({ m, c: cv, t: Math.random(), sp: .25 + Math.random() * .2 }); } });
+      [cableSets.sm[1], cableSets.sm[2], cableSets.sm[0]].forEach(({ cv }) => { for (let q = 0; q < 2; q++) { const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0xe8c468 })); scene.add(m); packets.push({ m, c: cv, t: Math.random(), sp: .25 + Math.random() * .2 }); } });
       [[190, 160], [160, 130], [130, 100], [100, 68]].forEach(([a, b2]) => addCable('cat6', [[NX + 22, a, NZ + 41], [NX + 40, (a + b2) / 2, NZ + 58], [NX + 22, b2, NZ + 41]], 1.4));
       racks.forEach(r => { const p = r.g.position; addCable('fiber', [[NX, 212, NZ], [NX, 290, NZ], [(NX + p.x) / 2, 305, (NZ + p.z) / 2], [p.x, 290, p.z], [p.x, 204, p.z]], 1.6);
         addCable('dac', [[p.x + 26, 200, p.z + 44], [p.x + 30, 120, p.z + 48], [p.x + 26, 26, p.z + 44]], 1.3);
         addCable('power', [[SXp, 4, 90], [SXp - 60, 4, p.z + 60], [p.x + 40, 4, p.z + 60], [p.x + 30, 4, p.z - 30]], 2); });
       addCable('power', [[SXp, 4, 90], [(SXp + NX) / 2, 4, D2 + 80], [NX + 40, 4, 60], [NX + 30, 4, -30]], 2);
       addCable('fiber', [[NX, 212, NZ], [NX, 290, NZ], [(NX + SXp) / 2, 310, -40], [SXp, 290, -70], [SXp, 214, -70]], 1.6);
-      (cableSets.fiber || []).forEach(({ cv }, k) => { for (let q = 0; q < 2; q++) { const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x94e2d5 })); scene.add(m); packets.push({ m, c: cv, t: Math.random(), sp: .2 + Math.random() * .2 }); } });
+      (cableSets.fiber || []).forEach(({ cv }, k) => { for (let q = 0; q < 2; q++) { const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3fc9c9 })); scene.add(m); packets.push({ m, c: cv, t: Math.random(), sp: .2 + Math.random() * .2 }); } });
       // highlight helpers
       let hl = new Set(), labelsOn = false;
       const setHL = (ids = [], cablesOnly) => { hl = new Set(ids); Object.entries(devs).forEach(([id, d]) => { const on = hl.has(id); d.rings.forEach(r => r.visible = on); d.labels.forEach(l => l.visible = on || (labelsOn && id !== 'tor')); });
         Object.entries(cableSets).forEach(([id, arr]) => arr.forEach(({ m }) => m.material.opacity = (!cablesOnly || cablesOnly.includes(id)) ? 1 : .12)); };
       const showLabels = on => { labelsOn = on; setHL([...hl]); };
       // journey packet
-      const jp = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 12), new THREE.MeshBasicMaterial({ color: 0xf9e2af })); jp.visible = false; scene.add(jp);
-      const jpGlow = new THREE.Mesh(new THREE.SphereGeometry(16, 16, 12), new THREE.MeshBasicMaterial({ color: 0xf9e2af, transparent: true, opacity: .25, depthWrite: false })); jp.add(jpGlow);
+      const jp = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 12), new THREE.MeshBasicMaterial({ color: 0xe8c468 })); jp.visible = false; scene.add(jp);
+      const jpGlow = new THREE.Mesh(new THREE.SphereGeometry(16, 16, 12), new THREE.MeshBasicMaterial({ color: 0xe8c468, transparent: true, opacity: .25, depthWrite: false })); jp.add(jpGlow);
       const J = { on: false, i: 0, from: null, to: null, k: 1, auto: null };
       const H = { i: 0, from: null, to: null, k: 1, auto: null, reads: 7, arrived: 0, st: {}, prev: {} };
       // monitoring: dashed telemetry lines from every device in the data centre to the ops rack, with metric dots flowing in
       const opsR = racks.find(r => r.it.id === 'ops'), tele = [];
       if (opsR) { const o = opsR.g.position.clone().setY(225);
         ['router', 'firewall', 'lb', 'core', 'storage', 'ups', 'rack:web', 'rack:app', 'rack:db'].forEach(id => { const d = devs[id]; if (!d) return; const a = d.pos.clone().setY(Math.max(d.pos.y, 150)), mid = a.clone().lerp(o, .5).setY(360);
-          const cv = new THREE.QuadraticBezierCurve3(a, mid, o), geo = new THREE.BufferGeometry().setFromPoints(cv.getPoints(30)), ln = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: 0xcba6f7, dashSize: 8, gapSize: 6, transparent: true, opacity: .35 })); ln.computeLineDistances(); scene.add(ln);
-          const dot = new THREE.Mesh(new THREE.SphereGeometry(2.6, 8, 6), new THREE.MeshBasicMaterial({ color: 0xcba6f7 })); scene.add(dot); tele.push({ ln, dot, cv, t: Math.random() }); }); }
+          const cv = new THREE.QuadraticBezierCurve3(a, mid, o), geo = new THREE.BufferGeometry().setFromPoints(cv.getPoints(30)), ln = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: 0x3daee9, dashSize: 8, gapSize: 6, transparent: true, opacity: .35 })); ln.computeLineDistances(); scene.add(ln);
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(2.6, 8, 6), new THREE.MeshBasicMaterial({ color: 0x3daee9 })); scene.add(dot); tele.push({ ln, dot, cv, t: Math.random() }); }); }
       // Break it: red pulsing markers on failed parts, turning green once the design has recovered
       const failMarks = []; const clearFail = () => { failMarks.splice(0).forEach(m => { scene.remove(m.ring); scene.remove(m.lb); }); };
       const markFail = ids => { clearFail(); ids.forEach(id => { const d = devs[id]; if (!d) return;
-        const ring = new THREE.Mesh(new THREE.RingGeometry(58, 66, 40), new THREE.MeshBasicMaterial({ color: 0xf38ba8, transparent: true, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(d.pos.x, 3, d.pos.z - 40 * (id.startsWith('rack:') ? 1 : 0)); scene.add(ring);
-        const lb = sprite('💥 FAILED', null, '#f38ba8', 90); lb.position.set(d.pos.x, Math.max(d.pos.y, 120) + 150, d.pos.z); scene.add(lb); failMarks.push({ ring, lb, ok: false }); }); };
-      const recoverFail = () => failMarks.forEach(m => { m.ok = true; m.ring.material.color.setHex(0xa6e3a1); scene.remove(m.lb); m.lb = sprite('✅ RECOVERED', null, '#a6e3a1', 100); m.lb.position.copy(m.ring.position).setY(260); scene.add(m.lb); });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(58, 66, 40), new THREE.MeshBasicMaterial({ color: 0xf06a5a, transparent: true, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(d.pos.x, 3, d.pos.z - 40 * (id.startsWith('rack:') ? 1 : 0)); scene.add(ring);
+        const lb = sprite('💥 FAILED', null, '#f06a5a', 90); lb.position.set(d.pos.x, Math.max(d.pos.y, 120) + 150, d.pos.z); scene.add(lb); failMarks.push({ ring, lb, ok: false }); }); };
+      const recoverFail = () => failMarks.forEach(m => { m.ok = true; m.ring.material.color.setHex(0x57d98b); scene.remove(m.lb); m.lb = sprite('✅ RECOVERED', null, '#57d98b', 100); m.lb.position.copy(m.ring.position).setY(260); scene.add(m.lb); });
       const teleOn = on => tele.forEach(x => { x.ln.material.opacity = on ? .95 : .35; x.dot.scale.setScalar(on ? 1.8 : 1); });
       // OSI towers: sender (your laptop) and receiver (the server), a packet wraps / unwraps on the way
-      const ep = new THREE.Group(); scene.add(ep); const epCore = new THREE.Mesh(new THREE.BoxGeometry(14, 10, 14), new THREE.MeshBasicMaterial({ color: 0xf9e2af })); ep.add(epCore);
+      const ep = new THREE.Group(); scene.add(ep); const epCore = new THREE.Mesh(new THREE.BoxGeometry(14, 10, 14), new THREE.MeshBasicMaterial({ color: 0xe8c468 })); ep.add(epCore);
       const shells = L.osi.slice().sort((a, b) => b.n - a.n).map((o, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(18 + k * 6, 13 + k * 2.4, 18 + k * 6), new THREE.MeshBasicMaterial({ color: o.color, transparent: true, opacity: .28, depthWrite: false })); m.userData.n = o.n; m.visible = false; ep.add(m); return m; });
       ep.visible = false; const E = { sel: 0 };
 
 
       /* Kubi: low-poly shiba patrolling the aisle */
-      const kubi = new THREE.Group(); const fur = new THREE.MeshLambertMaterial({ color: 0xe8a05c }), cream = new THREE.MeshLambertMaterial({ color: 0xfff4e6 }), ink = new THREE.MeshBasicMaterial({ color: 0x11111b });
+      const kubi = new THREE.Group(); const fur = new THREE.MeshLambertMaterial({ color: 0xe8a05c }), cream = new THREE.MeshLambertMaterial({ color: 0xfff4e6 }), ink = new THREE.MeshBasicMaterial({ color: 0x111111 });
       const kb = (m, sx, sy, sz, x, y, z, p = kubi) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); b.position.set(x, y, z); p.add(b); return b; };
       kb(fur, 30, 14, 14, 0, 16, 0); kb(cream, 22, 6, 12, 0, 10, 0); const head = new THREE.Group(); head.position.set(18, 26, 0); kubi.add(head);
       kb(fur, 14, 13, 13, 0, 0, 0, head); kb(cream, 7, 6, 9, 8, -3, 0, head); kb(ink, 2, 2, 3, 12, -1, 0, head); kb(ink, 1, 2, 2, 7, 3, 4, head); kb(ink, 1, 2, 2, 7, 3, -4, head);
       [-4, 4].forEach(z => { const e = kb(fur, 4, 7, 4, -2, 9, z, head); e.rotation.x = z > 0 ? -.2 : .2; });
       const tail = kb(fur, 4, 4, 12, -17, 24, 0); tail.rotation.x = .6; const legs = [[10, 6], [10, -6], [-10, 6], [-10, -6]].map(([x, z]) => kb(fur, 4, 10, 4, x, 5, z));
-      const headset = new THREE.Mesh(new THREE.TorusGeometry(8, 1, 6, 12, Math.PI), new THREE.MeshLambertMaterial({ color: 0x313244 })); headset.rotation.y = Math.PI / 2; headset.position.set(0, 3, 0); head.add(headset);
+      const headset = new THREE.Mesh(new THREE.TorusGeometry(8, 1, 6, 12, Math.PI), new THREE.MeshLambertMaterial({ color: 0x303030 })); headset.rotation.y = Math.PI / 2; headset.position.set(0, 3, 0); head.add(headset);
       kubi.scale.setScalar(1.4); scene.add(kubi);
       const hall = { w: cols * SX / 2 + 90, d: rows * SZ / 2 + 40 }, kubiHit = new THREE.Mesh(new THREE.BoxGeometry(60, 50, 40), new THREE.MeshBasicMaterial({ visible: false })); kubiHit.position.y = 22; kubi.add(kubiHit);
       let kubiT = 0, kubiSit = 0;
@@ -326,7 +326,7 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
         lis.forEach((li, k) => brkT.push(setTimeout(() => { li.classList.remove('opacity-20'); if (k === lis.length - 1) { recoverFail(); lcard.querySelector('[data-after]').classList.remove('opacity-0'); } }, 700 + k * 1300)));
         lcard.querySelector('[data-bm]').onclick = () => { stopBrk(); breakMenu(); }; lcard.querySelector('[data-again]').onclick = () => breakIt(id); OS.log(`broke: ${f.title}`); }
       function setMode(m, close, cableSel) { if (m !== 'break') { stopBrk(); clearFail(); } if (m !== 'journey') { stopAuto(); jp.visible = false; teleOn(false); } if (m !== 'hops') { stopHop(); lcard.style.maxHeight = ''; lcard.style.width = ''; } if (!m || m === 'dev' || m === 'cables') E.sel = 0; mode = m;
-        modesEl.querySelectorAll('[data-mode]').forEach(b => { const on = b.dataset.mode === m || (b.dataset.mode === 'labels' && labelsOn); b.style.cssText = ''; if (on) { b.style.setProperty('background', '#cba6f7', 'important'); b.style.setProperty('color', '#11111b', 'important'); b.style.fontWeight = '700'; } });
+        modesEl.querySelectorAll('[data-mode]').forEach(b => { const on = b.dataset.mode === m || (b.dataset.mode === 'labels' && labelsOn); b.style.cssText = ''; if (on) { b.style.setProperty('background', '#3daee9', 'important'); b.style.setProperty('color', '#111111', 'important'); b.style.fontWeight = '700'; } });
         if (m === 'cables') setHL([], cableSel ? [cableSel] : null); else if (!m) setHL([]);
         if (close) { lcard.classList.add('hidden'); Object.assign(orbit, { tx: -380, ty: 90, tz: 60, r: 1500, ph: 1.05 }); } }
       modesEl.classList.remove('hidden');
@@ -352,7 +352,7 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
           r.glow.material.opacity = .14 + r.hover * .2 + r.open * .2 + Math.sin(t / 600) * .03; r.label.visible = focus < 0 || racks[focus] === r; r.label.position.y = 252 + r.hover * 8 + Math.sin(t / 700 + r.g.position.x) * 3; });
         ledMats.forEach(l => { const on = Math.sin(t / 1000 * l.sp + l.ph) > -.2; l.m.color.copy(l.base).multiplyScalar(on ? 1 : .25); });
         packets.forEach(p => { p.t = (p.t + dt * p.sp) % 1; p.m.position.copy(p.c.getPointAt(p.t)); });
-        globe.rotation.y += dt * .3; beacon.material.color.setHex(Math.sin(t / 300) > 0 ? 0xf38ba8 : 0x45475a);
+        globe.rotation.y += dt * .3; beacon.material.color.setHex(Math.sin(t / 300) > 0 ? 0xf06a5a : 0x454545);
         wifi.forEach((w, k) => w.material.opacity = .25 + .6 * Math.max(0, Math.sin(t / 250 - k * .9)));
         failMarks.forEach(m => { const k = 1 + Math.sin(t / (m.ok ? 400 : 140)) * .12; m.ring.scale.set(k, k, k); });
         tele.forEach(x => { x.t = (x.t + dt * .25) % 1; x.dot.position.copy(x.cv.getPoint(x.t)); });

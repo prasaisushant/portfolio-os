@@ -59,9 +59,9 @@ OS.open = (id, args = {}) => {
   el.addEventListener('pointerdown', () => OS.focus(el));
   el.querySelector('[data-a=close]').onclick = e => { e.stopPropagation(); OS.close(id); };
   el.querySelector('[data-a=min]').onclick = e => { e.stopPropagation(); el.classList.add('min'); renderDock(); };
-  el.querySelector('[data-a=max]').onclick = e => { e.stopPropagation(); el.classList.toggle('max'); };
+  el.querySelector('[data-a=max]').onclick = e => { e.stopPropagation(); clearSnap(el); el.classList.toggle('max'); };
   el.querySelector('[data-a=ico]').onclick = e => { e.stopPropagation(); el.classList.remove('wiggle'); void el.offsetWidth; el.classList.add('wiggle'); OS.notify('xdg-shell', `${app.title}: toplevel 0x${(id.length * 2749).toString(16)} · pid ${1000 + id.length * 37} · not a button, but thanks for clicking`, app.icon); };
-  el.querySelector('.titlebar').ondblclick = () => el.classList.toggle('max');
+  el.querySelector('.titlebar').ondblclick = () => { clearSnap(el); el.classList.toggle('max'); };
   dragify(el); OS.focus(el);
   app.render(el.querySelector('.wbody'), el, args);
   renderDock(); OS.log(`opened <span class="text-mauve">${esc(app.title)}</span>`);
@@ -71,26 +71,100 @@ OS.open = (id, args = {}) => {
 OS.close = id => { const w = OS.wins[id]; if (!w) return; w.dispatchEvent(new Event('close')); w.remove(); delete OS.wins[id]; renderDock(); OS.log(`closed ${esc(OS.apps[id].title)}`); };
 OS.focus = el => { Object.values(OS.wins).forEach(w => w.classList.remove('active')); el.classList.add('active'); el.style.zIndex = ++OS.z; };
 OS.isActive = id => OS.wins[id] && OS.wins[id].classList.contains('active') && !OS.wins[id].classList.contains('min');
+/* ---------- edge snapping (left / right half, like a real WM) ---------- */
+const SNAP_EDGE = 14, snapPreview = $('snapPreview');
+const snapRect = (zone, R) => ({ left: (zone === 'left' ? 0 : R.width / 2) + 'px', top: '0px', width: R.width / 2 + 'px', height: R.height + 'px' });
+const applySnap = (el, zone, R) => Object.assign(el.style, snapRect(zone, R));
+const showSnap = (zone, R) => { Object.assign(snapPreview.style, snapRect(zone, R)); snapPreview.classList.remove('hidden'); };
+const hideSnap = () => snapPreview.classList.add('hidden');
+const clearSnap = el => { delete el.dataset.snap; delete el._snapRestore; };
 function dragify(el) {
   const bar = el.querySelector('.titlebar'), rz = el.querySelector('.resize'); let mode = null, sx, sy, ox, oy, ow, oh;
-  const down = m => e => { if (isMobile() || e.target.closest('button') || el.classList.contains('max')) return; mode = m; sx = e.clientX; sy = e.clientY; ox = el.offsetLeft; oy = el.offsetTop; ow = el.offsetWidth; oh = el.offsetHeight; e.target.setPointerCapture(e.pointerId); };
-  const move = e => { if (!mode) return; const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (mode === 'move') { el.style.left = Math.max(-ow + 80, ox + dx) + 'px'; el.style.top = Math.max(0, oy + dy) + 'px'; } else { el.style.width = Math.max(280, ow + dx) + 'px'; el.style.height = Math.max(180, oh + dy) + 'px'; } };
-  [bar, rz].forEach((t, i) => { t.addEventListener('pointerdown', down(i ? 'size' : 'move')); t.addEventListener('pointermove', move); t.addEventListener('pointerup', () => mode = null); });
+  const down = m => e => {
+    if (isMobile() || e.target.closest('button') || el.classList.contains('max')) return;
+    mode = m; sx = e.clientX; sy = e.clientY; ox = el.offsetLeft; oy = el.offsetTop; ow = el.offsetWidth; oh = el.offsetHeight;
+    if (m === 'move' && !el.dataset.snap) el._snapRestore = { left: ox, top: oy, width: ow, height: oh };
+    e.target.setPointerCapture(e.pointerId);
+  };
+  const move = e => { if (!mode) return; const dx = e.clientX - sx, dy = e.clientY - sy, R = $('desk').getBoundingClientRect();
+    if (mode === 'size') { el.style.width = Math.max(280, ow + dx) + 'px'; el.style.height = Math.max(180, oh + dy) + 'px'; return; }
+    const px = e.clientX - R.left;
+    const zone = px <= SNAP_EDGE ? 'left' : px >= R.width - SNAP_EDGE ? 'right' : null;
+    if (zone) {
+      el._snapRestore = el._snapRestore || { left: ox, top: oy, width: ow, height: oh };
+      el.dataset.snap = zone; applySnap(el, zone, R); showSnap(zone, R);
+    } else {
+      if (el.dataset.snap) { delete el.dataset.snap; const g = el._snapRestore || { width: ow, height: oh }; el.style.width = g.width + 'px'; el.style.height = g.height + 'px'; }
+      hideSnap();
+      el.style.left = Math.max(-el.offsetWidth + 80, Math.min(R.width - 80, ox + dx)) + 'px';
+      el.style.top = Math.max(0, Math.min(R.height - 40, oy + dy)) + 'px';
+    }
+  };
+  const up = () => { mode = null; hideSnap(); };
+  [bar, rz].forEach((t, i) => { t.addEventListener('pointerdown', down(i ? 'size' : 'move')); t.addEventListener('pointermove', move); t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up); });
 }
 OS.tile = () => {
   const vis = Object.values(OS.wins).filter(w => !w.classList.contains('min')); if (!vis.length || isMobile()) return;
   const R = $('desk').getBoundingClientRect(), g = 10, cols = Math.ceil(Math.sqrt(vis.length)), rows = Math.ceil(vis.length / cols);
-  vis.forEach((w, i) => { w.classList.remove('max'); const c = i % cols, r = Math.floor(i / cols), cw = (R.width - g * (cols + 1)) / cols, rh = (R.height - g * (rows + 1)) / rows;
+  vis.forEach((w, i) => { clearSnap(w); w.classList.remove('max'); const c = i % cols, r = Math.floor(i / cols), cw = (R.width - g * (cols + 1)) / cols, rh = (R.height - g * (rows + 1)) / rows;
     Object.assign(w.style, { transition: 'all .35s cubic-bezier(.2,1,.3,1)', left: g + c * (cw + g) + 'px', top: g + r * (rh + g) + 'px', width: cw + 'px', height: rh + 'px' }); setTimeout(() => w.style.transition = '', 400); });
   OS.notify('hyprland', `tiled ${vis.length} window(s) · dwindle · gaps_in = 10`, '🪟'); OS.log('tiled windows (Alt+T)');
 };
 
 /* ---------- desktop icons, dock, phone app grid ---------- */
+const ICON_KEY = 'portfolioIconPos';
+const readIconPos = () => { try { return JSON.parse(localStorage.getItem(ICON_KEY)) || {}; } catch (e) { return {}; } };
+const writeIconPos = p => { try { localStorage.setItem(ICON_KEY, JSON.stringify(p)); } catch (e) {} };
+const iconSlots = (n, R) => { const perCol = Math.max(1, Math.floor((R.height - 12) / 98)); return Array.from({ length: n }, (_, i) => ({ x: 8 + Math.floor(i / perCol) * 96, y: 8 + (i % perCol) * 98 })); };
+const clampIcons = () => {
+  if (isMobile()) return;
+  const R = $('desk').getBoundingClientRect();
+  $('desktop-icons').querySelectorAll('.dicon').forEach(el => {
+    el.style.left = Math.max(0, Math.min(R.width - el.offsetWidth - 4, parseFloat(el.style.left) || 0)) + 'px';
+    el.style.top = Math.max(0, Math.min(R.height - el.offsetHeight - 4, parseFloat(el.style.top) || 0)) + 'px';
+  });
+};
+function saveIconPos() {
+  const p = {};
+  $('desktop-icons').querySelectorAll('.dicon').forEach(el => p[el.dataset.icon] = { x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 0 });
+  writeIconPos(p);
+}
+function makeIconsDraggable() {
+  $('desktop-icons').querySelectorAll('.dicon').forEach(el => {
+    let sx, sy, ox, oy, dragging = false;
+    el.addEventListener('pointerdown', e => {
+      if (isMobile() || e.button !== 0) return;
+      sx = e.clientX; sy = e.clientY; ox = parseFloat(el.style.left) || 0; oy = parseFloat(el.style.top) || 0; dragging = false; el._moved = false;
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', e => {
+      if (sx === undefined) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (!dragging && Math.hypot(dx, dy) < 5) return;
+      dragging = true; el._moved = true; el.classList.add('dragging');
+      const R = $('desk').getBoundingClientRect();
+      el.style.left = Math.max(0, Math.min(R.width - el.offsetWidth - 2, ox + dx)) + 'px';
+      el.style.top = Math.max(0, Math.min(R.height - el.offsetHeight - 2, oy + dy)) + 'px';
+    });
+    const end = () => { if (sx === undefined) return; sx = sy = undefined; if (dragging) { dragging = false; el.classList.remove('dragging'); saveIconPos(); } };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('click', e => { if (el._moved) { e.stopPropagation(); e.preventDefault(); el._moved = false; } }, true);
+  });
+}
 function renderIcons() {
   const L = appList().filter(a => a.desktop);
-  $('desktop-icons').innerHTML = L.map(a => `<button class="dicon" data-open="${a.id}"><div class="ico" style="background:linear-gradient(135deg,${a.color},${a.color}99)">${a.icon}</div><div class="lbl">${a.label || a.title}</div><div class="sub">${a.sub || ''}</div></button>`).join('');
-  $('appgrid').innerHTML = appList().filter(a => a.desktop || a.phone).map(a => `<button class="text-center w-16" data-open="${a.id}"><div class="w-14 h-14 mx-auto rounded-2xl grid place-items-center text-2xl shadow-lg" style="background:linear-gradient(135deg,${a.color},${a.color}99)">${a.icon}</div><div class="mt-1.5 text-[11px] font-semibold drop-shadow truncate">${a.label || a.title}</div></button>`).join('');
+  const F = OS.D.folders || [];
+  const folderArgs = f => ` data-open="files" data-args='{"place":"${f.id}"}'`;
+  const R = $('desk').getBoundingClientRect(), slots = iconSlots(F.length + L.length, R), saved = readIconPos(); let n = 0;
+  const dicon = (key, attrs, ico, label, sub, color) => {
+    const slot = slots[n++], p = saved[key] || slot;
+    return `<button class="dicon" data-icon="${key}"${attrs} style="left:${p.x}px;top:${p.y}px"><div class="ico" style="background:linear-gradient(135deg,${color},#2563a6)">${ico}</div><div class="lbl">${esc(label || '')}</div><div class="sub">${esc(sub || '')}</div></button>`;
+  };
+  $('desktop-icons').innerHTML = F.map(f => dicon(`folder:${f.id}`, folderArgs(f), f.icon, f.label, f.sub, f.color)).join('')
+    + L.map(a => dicon(`app:${a.id}`, ` data-open="${a.id}"`, a.icon, a.label || a.title, a.sub, a.color)).join('');
+  $('appgrid').innerHTML = F.map(f => `<button class="text-center w-16"${folderArgs(f)}><div class="w-14 h-14 mx-auto rounded-2xl grid place-items-center text-2xl shadow-lg" style="background:linear-gradient(135deg,${f.color},#2563a6)">${f.icon}</div><div class="mt-1.5 text-[11px] font-semibold drop-shadow truncate">${f.label}</div></button>`).join('')
+    + appList().filter(a => a.desktop || a.phone).map(a => `<button class="text-center w-16" data-open="${a.id}"><div class="w-14 h-14 mx-auto rounded-2xl grid place-items-center text-2xl shadow-lg" style="background:linear-gradient(135deg,${a.color},#2563a6)">${a.icon}</div><div class="mt-1.5 text-[11px] font-semibold drop-shadow truncate">${a.label || a.title}</div></button>`).join('');
+  makeIconsDraggable();
 }
 function renderDock() {
   $('dock').innerHTML = appList().filter(a => a.dock).map(a => `<button class="dock-btn ${OS.wins[a.id] ? 'running' : ''}" data-dock="${a.id}"><span>${a.icon}</span><span class="tip">${a.label || a.title}</span></button>`).join('')
@@ -213,6 +287,7 @@ $('desk').addEventListener('contextmenu', e => {
   const M = $('ctxmenu'); const items = [['📁', 'New folder', () => OS.notify('nautilus', 'mkdir: cannot create "New Folder (37)": you already have 36 of those.', '📁')],
     ['⌨️', 'Open terminal here', () => OS.open('terminal')], ['🎨', 'Change wallpaper', () => OS.open('wallpaper')], ['🪟', 'Tile windows', OS.tile],
     ['🔄', 'Refresh', () => document.querySelectorAll('.dicon .ico').forEach(i => i.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 600 }))],
+    ['📐', 'Reset icon positions', () => { writeIconPos({}); renderIcons(); OS.notify('xfce4-desktop', 'Icons reset to auto-arrange.', '📐'); }],
     ['⚡', OS.chaos ? 'Stop chaos' : 'Start chaos', () => OS.setChaos(!OS.chaos)], ['🐕', 'Pet Kubi', () => petKubi(innerWidth - 60, innerHeight - 120, 6)]];
   M.innerHTML = items.map(([i, l], k) => `<button class="menu-item" data-k="${k}"><span>${i}</span>${l}</button>`).join('');
   M.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { M.classList.add('hidden'); items[b.dataset.k][2](); });
@@ -223,11 +298,11 @@ $('desk').addEventListener('dblclick', e => { if (e.target.closest('.win,.dicon,
 /* ---------- Kubi: the SysAdmin pup (original art) ---------- */
 const KUBI = `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-lg"><path d="M14 22 L10 4 L26 16Z" fill="#e8a05c"/><path d="M50 22 L54 4 L38 16Z" fill="#e8a05c"/><path d="M15 18 L13 8 L22 15Z" fill="#ffd9b3"/><path d="M49 18 L51 8 L42 15Z" fill="#ffd9b3"/>
   <ellipse cx="32" cy="34" rx="21" ry="19" fill="#e8a05c"/><path d="M14 38 Q20 54 32 54 Q44 54 50 38 Q44 44 32 44 Q20 44 14 38Z" fill="#fff4e6"/><ellipse cx="32" cy="42" rx="11" ry="8" fill="#fff4e6"/>
-  <ellipse cx="24" cy="32" rx="3" ry="3.6" fill="#1e1e2e"/><ellipse cx="40" cy="32" rx="3" ry="3.6" fill="#1e1e2e"/><circle cx="25" cy="30.8" r="1.1" fill="#fff"/><circle cx="41" cy="30.8" r="1.1" fill="#fff"/>
-  <ellipse cx="32" cy="39" rx="3.2" ry="2.3" fill="#1e1e2e"/><path d="M28 43 Q32 47 36 43" stroke="#1e1e2e" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M31 45 Q32 50 34 46" fill="#f38ba8"/>
+  <ellipse cx="24" cy="32" rx="3" ry="3.6" fill="#1e1e1e"/><ellipse cx="40" cy="32" rx="3" ry="3.6" fill="#1e1e1e"/><circle cx="25" cy="30.8" r="1.1" fill="#fff"/><circle cx="41" cy="30.8" r="1.1" fill="#fff"/>
+  <ellipse cx="32" cy="39" rx="3.2" ry="2.3" fill="#1e1e1e"/><path d="M28 43 Q32 47 36 43" stroke="#1e1e1e" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M31 45 Q32 50 34 46" fill="#f06a5a"/>
   <ellipse cx="18" cy="39" rx="3" ry="1.6" fill="#f5a3b8" opacity=".6"/><ellipse cx="46" cy="39" rx="3" ry="1.6" fill="#f5a3b8" opacity=".6"/>
-  <path d="M12 30 Q12 12 32 12 Q52 12 52 30" stroke="#313244" stroke-width="3" fill="none"/><rect x="8" y="27" width="7" height="11" rx="3" fill="#313244"/><rect x="49" y="27" width="7" height="11" rx="3" fill="#313244"/><path d="M52 37 Q51 47 41 48" stroke="#313244" stroke-width="2" fill="none"/><circle cx="41" cy="48" r="2" fill="#cba6f7"/></svg>`;
-const DUCK = `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-lg"><ellipse cx="32" cy="46" rx="24" ry="13" fill="#f9e2af"/><circle cx="38" cy="25" r="14" fill="#f9e2af"/><path d="M50 25 L62 28 L50 32Z" fill="#fab387"/><circle cx="42" cy="22" r="2.4" fill="#11111b"/></svg>`;
+  <path d="M12 30 Q12 12 32 12 Q52 12 52 30" stroke="#303030" stroke-width="3" fill="none"/><rect x="8" y="27" width="7" height="11" rx="3" fill="#303030"/><rect x="49" y="27" width="7" height="11" rx="3" fill="#303030"/><path d="M52 37 Q51 47 41 48" stroke="#303030" stroke-width="2" fill="none"/><circle cx="41" cy="48" r="2" fill="#3daee9"/></svg>`;
+const DUCK = `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-lg"><ellipse cx="32" cy="46" rx="24" ry="13" fill="#e8c468"/><circle cx="38" cy="25" r="14" fill="#e8c468"/><path d="M50 25 L62 28 L50 32Z" fill="#f5a25d"/><circle cx="42" cy="22" r="2.4" fill="#111111"/></svg>`;
 let duck = false, kl = 0, pets = 0;
 const KUBI_LINES = ['Woof! I\'m Kubi, the SysAdmin pup. Hover to pet me, click for tips 🐾', 'Pro tip: Alt+T tiles all windows. Very Hyprland. Much wow.', 'Click the ▲ arch logo. It finds anything. Like me with treats.', 'Every pill in the top bar does something. Yes, even the coffee.', 'The ⚡ chaos button is dangerous. The 🧯 button stops it. Or press Esc.', 'Fun fact: Sushant raised a CIS score from 45 to 83. I guarded the server room.', 'Type `help` in the terminal. There are hidden commands. I buried them.', 'Psst. Konami code. ↑↑↓↓←→←→BA. You didn\'t hear it from me.'];
 const DUCK_LINES = ['Quack. (Explain your bug to me.)', 'Have you checked the YAML indentation? Quack.', 'It\'s DNS. 🦆', 'Quack quack. (rotate your secrets)'];
@@ -294,13 +369,13 @@ addEventListener('keydown', e => {
   if (e.altKey && e.code === 'Space') { e.preventDefault(); openLauncher(); }
   if (e.altKey && /^[1-5]$/.test(e.key)) { e.preventDefault(); OS.gotoWS(+e.key - 1); }
 });
-console.log('%c sushant@arch ', 'background:#cba6f7;color:#11111b;font:800 18px JetBrains Mono,monospace;padding:6px 12px;border-radius:8px');
-console.log('%cA fellow inspector of elements 👀 Try:\n  os.chaos()   os.rmrf()   os.sakura()   os.hire()\nAll content lives in data.js. Feel free to read it.', 'color:#89b4fa;font-family:monospace');
+console.log('%c sushant@arch ', 'background:#3daee9;color:#111111;font:800 18px JetBrains Mono,monospace;padding:6px 12px;border-radius:8px');
+console.log('%cA fellow inspector of elements 👀 Try:\n  os.chaos()   os.rmrf()   os.sakura()   os.hire()\nAll content lives in data.js. Feel free to read it.', 'color:#6cb6ff;font-family:monospace');
 window.os = { chaos: () => OS.setChaos(!OS.chaos), rmrf: OS.rmrf, sakura: OS.sakura, hire: () => OS.open('contact'), open: OS.open, tile: OS.tile };
 
 /* ---------- favicon + tab title react too ---------- */
 const FAV = document.getElementById('favicon'), FAV_BASE = FAV ? FAV.getAttribute('href') : '', TITLE = document.title;
-const favEmoji = e => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#1e1e2e"/><text x="32" y="46" font-size="40" text-anchor="middle">${e}</text></svg>`);
+const favEmoji = e => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#1e1e1e"/><text x="32" y="46" font-size="40" text-anchor="middle">${e}</text></svg>`);
 OS.favicon = e => { if (FAV) FAV.href = e ? favEmoji(e) : FAV_BASE; };
 document.addEventListener('visibilitychange', () => { document.title = document.hidden ? '🐕 Kubi misses you… come back!' : TITLE; });
 OS.hooks.open.push(id => { if (id === 'arcade') { OS.favicon('🏎️'); setTimeout(() => !OS.chaos && OS.favicon(), 4000); } });
@@ -311,7 +386,10 @@ OS.setWall = c => { $('wall').className = c; try { localStorage.setItem('wall', 
 
 /* ---------- phone shell + boot ---------- */
 const applyMode = () => document.body.classList.toggle('mobile', isMobile());
-addEventListener('resize', applyMode);
+addEventListener('resize', () => {
+  applyMode(); clampIcons();
+  if (!isMobile()) { const R = $('desk').getBoundingClientRect(); Object.values(OS.wins).forEach(w => { if (w.dataset.snap) applySnap(w, w.dataset.snap, R); }); }
+});
 $('homeBtn').onclick = () => { Object.values(OS.wins).forEach(w => w.classList.add('min')); renderDock(); };
 function showLock() {
   const L = $('lock'); L.style.display = 'flex'; L.className = $('wall').className + ' text-center'; L.style.position = 'fixed';

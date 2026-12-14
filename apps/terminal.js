@@ -2,7 +2,7 @@
    output prints under the command, and the next prompt appears under the output.
    Add simple commands in data.js → commands. Add code commands to CMDS below.
    Linux lessons (folders, files, teaching commands, the `learn` course) live in apps/linux-data.js. */
-OS.app({ id: 'terminal', title: 'foot — bash', icon: '⌨️', label: 'Terminal', sub: 'bash', color: '#cba6f7', order: 30, w: 740, h: 480, bodyCls: 'bg-crust/85', cls: '80×24',
+OS.app({ id: 'terminal', title: 'foot — bash', icon: '⌨️', label: 'Terminal', sub: 'bash', color: '#3daee9', order: 30, w: 740, h: 480, bodyCls: 'bg-crust/85', cls: '80×24',
   render(b, win) {
     const D = OS.D, P = D.profile, esc = OS.esc, user = 'guest', host = P.handle + '.dev';
     const BANNER = "                    __                __ \n   _______  _______/ /_  ____ _____  / /_\n  / ___/ / / / ___/ __ \\/ __ `/ __ \\/ __/\n (__  ) /_/ (__  ) / / / /_/ / / / / /_  \n/____/\\__,_/____/_/ /_/\\__,_/_/ /_/\\__/";

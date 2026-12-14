@@ -4,7 +4,7 @@
    Rules, same as the original: clear a level with 7/10 (+50 XP), +10 XP x difficulty for each incident
    solved the first time, a 12-question placement test (75%) skips a tier (+100 XP) and shows its skip code,
    per-question memory drives the per-topic skill bars, a run in progress resumes. Saved in localStorage. */
-OS.app({ id: 'quiz', title: 'Root Cause · Ops Arcade', icon: '📟', label: 'Root Cause', sub: 'DevOps incident quiz', color: '#f9e2af', order: 45, w: 880, h: 620, bodyCls: 'bg-crust',
+OS.app({ id: 'quiz', title: 'Root Cause · Ops Arcade', icon: '📟', label: 'Root Cause', sub: 'DevOps incident quiz', color: '#e8c468', order: 45, w: 880, h: 620, bodyCls: 'bg-crust',
   render(b, win) {
     const RC = window.RC || {}, CAT = RC.catalog, esc = OS.esc;
     if (!CAT) { b.innerHTML = '<p class="p-6 text-overlay">Quiz data did not load (apps/rootcause/catalog.js).</p>'; return; }
@@ -22,13 +22,13 @@ OS.app({ id: 'quiz', title: 'Root Cause · Ops Arcade', icon: '📟', label: 'Ro
     const all = () => CAT.tiers.flatMap(t => t.levels.map(l => ({ ...l, tier: t.id })));
     const tierOf = lid => (CAT.tiers.find(t => t.levels.some(l => l.id === lid)) || CAT.tiers[0]).id;
     const done = id => { const s = P.levels[id]; return !!(s && (s.best >= 7 || s.placed)); };
-    const tName = k => (CAT.topics[k] || {}).name || k, tCol = k => { const c = (CAT.topics[k] || {}).color || '#cba6f7', n = parseInt(c.slice(1), 16), mix = v => Math.round(v + (255 - v) * .45); return `rgb(${mix(n >> 16)},${mix((n >> 8) & 255)},${mix(n & 255)})`; }; // lightened for the dark theme
+    const tName = k => (CAT.topics[k] || {}).name || k, tCol = k => { const c = (CAT.topics[k] || {}).color || '#3daee9', n = parseInt(c.slice(1), 16), mix = v => Math.round(v + (255 - v) * .45); return `rgb(${mix(n >> 16)},${mix((n >> 8) & 255)},${mix(n & 255)})`; }; // lightened for the dark theme
     const curTier = () => (CAT.tiers.find(t => !P.placed[t.id] && t.levels.some(l => !done(l.id))) || CAT.tiers[CAT.tiers.length - 1]).id;
     const placeTier = tid => { const idx = CAT.tiers.findIndex(t => t.id === tid); CAT.tiers.slice(0, idx + 1).forEach(t => { P.placed[t.id] = 1; t.levels.forEach(l => { const s = P.levels[l.id] || (P.levels[l.id] = { best: 0, att: 0 }); s.placed = 1; }); }); };
     const norm = c => String(c).toUpperCase().replace(/[^A-Z0-9]/g, '');
     const btn = 'rounded-lg px-3 py-1.5 text-[13px] font-semibold transition', ghost = btn + ' bg-surface/60 hover:bg-surface', primary = btn + ' bg-blue text-crust hover:brightness-110';
     const card = 'rounded-2xl bg-base/70 border border-surface p-4';
-    const tierCol = t => t.color || '#89b4fa';
+    const tierCol = t => t.color || '#6cb6ff';
 
     b.innerHTML = `<div class="h-full flex flex-col"><div class="flex items-center gap-2 px-4 py-2 border-b border-surface text-[13px]">
         <b class="mr-2">📟 Root Cause</b><button data-nav="play" class="${ghost}">Play</button><button data-nav="notes" class="${ghost}">Study notes</button>
@@ -43,7 +43,7 @@ OS.app({ id: 'quiz', title: 'Root Cause · Ops Arcade', icon: '📟', label: 'Ro
     function skills() {
       const scored = []; let rows = '';
       Object.keys(CAT.topics).forEach(k => { const s = P.topics[k] || { c: 0, t: 0 }, pct = s.t ? Math.round(s.c / s.t * 100) : null; if (s.t >= 4) scored.push({ k, p: pct });
-        rows += `<div class="flex items-center gap-2 text-[12px] ${s.t ? '' : 'opacity-50'}"><span class="w-28 truncate">${esc(tName(k))}</span><span class="flex-1 h-1.5 rounded bg-crust overflow-hidden"><i class="block h-full" style="width:${pct || 0}%;background:${pct === null ? 'transparent' : pct >= 80 ? '#a6e3a1' : pct >= 60 ? '#89b4fa' : '#f38ba8'}"></i></span><span class="w-16 text-right font-mono text-[10px] text-overlay">${s.t ? pct + '% · ' + s.t : '–'}</span></div>`; });
+        rows += `<div class="flex items-center gap-2 text-[12px] ${s.t ? '' : 'opacity-50'}"><span class="w-28 truncate">${esc(tName(k))}</span><span class="flex-1 h-1.5 rounded bg-crust overflow-hidden"><i class="block h-full" style="width:${pct || 0}%;background:${pct === null ? 'transparent' : pct >= 80 ? '#57d98b' : pct >= 60 ? '#6cb6ff' : '#f06a5a'}"></i></span><span class="w-16 text-right font-mono text-[10px] text-overlay">${s.t ? pct + '% · ' + s.t : '–'}</span></div>`; });
       const strong = scored.filter(s => s.p >= 80).sort((a, c) => c.p - a.p).slice(0, 3), weak = scored.filter(s => s.p < 60).sort((a, c) => a.p - c.p).slice(0, 3);
       let tip = ''; if (weak.length) { const w = weak[0].k, lv = all().find(l => l.ready && (l.topics || []).includes(w) && !(P.levels[l.id] && P.levels[l.id].best >= 9)); if (lv) tip = `<div class="mt-2 text-[12px]">Practise <b>${esc(tName(w))}</b> next: <button data-play="${lv.id}" class="${ghost} !text-[12px]">Level ${lv.n} · ${esc(lv.title)}</button></div>`; }
       return `<div class="${card}"><div class="font-mono text-[11px] text-overlay mb-2">SKILLS BY TOPIC</div><div class="space-y-1">${rows}</div>
@@ -128,7 +128,7 @@ OS.app({ id: 'quiz', title: 'Root Cause · Ops Arcade', icon: '📟', label: 'Ro
     function question() {
       const q = R.qs[R.i], n = R.qs.length; R.order = q.shuffleOptions === false ? q.options.map((o, k) => k) : shuffle(q.options.map((o, k) => k));
       const dots = R.qs.map((x, k) => `<i class="inline-block w-2.5 h-2.5 rounded-full ${k < R.i ? (R.res[k] ? 'bg-green' : 'bg-red') : k === R.i ? 'bg-yellow' : 'bg-surface'}"></i>`).join('');
-      const sevC = { SEV1: '#f38ba8', SEV2: '#fab387', SEV3: '#f9e2af' }[q.sev] || '#f9e2af';
+      const sevC = { SEV1: '#f06a5a', SEV2: '#f5a25d', SEV3: '#e8c468' }[q.sev] || '#e8c468';
       show(`<div class="flex flex-wrap items-center gap-2"><div><div class="font-mono text-[11px] text-overlay">${esc(R.title)}</div><div class="flex gap-1 mt-1">${dots}</div></div><div class="ml-auto flex gap-1">${R.mode === 'level' && R.i > 0 ? `<button data-restart class="${ghost} !text-[12px]">Restart level</button>` : ''}<button data-back class="${ghost} !text-[12px]">Quit</button></div></div>
         <article data-doc class="relative mt-3 ${card}"><div class="flex flex-wrap gap-2 items-center font-mono text-[11px] pr-28"><span class="rounded px-1.5 py-0.5 font-bold text-crust" style="background:${sevC}">${esc(q.sev || 'SEV3')}</span><span style="color:${tCol(q.topic)}">${esc(tName(q.topic))}</span><span class="text-overlay">incident <b>${esc(q.id)}</b></span><span class="text-overlay">${R.i + 1} of ${n}</span><span class="text-overlay" title="difficulty">${'●'.repeat(q.diff || 1)}${'○'.repeat(Math.max(0, 3 - (q.diff || 1)))}</span></div>
           <h3 class="text-lg sm:text-xl font-bold mt-2 leading-snug">${md(q.title)}</h3>

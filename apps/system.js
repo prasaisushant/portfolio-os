@@ -1,5 +1,5 @@
 /* apps/system.js — System Monitor (btop-style), Wallpapers, Contact. */
-OS.app({ id: 'sysmon', title: 'btop — system monitor', icon: '📊', label: 'Monitor', sub: 'btop', color: '#a6e3a1', order: 75, w: 700, h: 470, desktop: false, dock: false, phone: true, bodyCls: 'bg-crust/80',
+OS.app({ id: 'sysmon', title: 'btop — system monitor', icon: '📊', label: 'Monitor', sub: 'btop', color: '#57d98b', order: 75, w: 700, h: 470, desktop: false, dock: false, phone: true, bodyCls: 'bg-crust/80',
   render(b, win) {
     const D = OS.D;
     const procs = [...D.projects.map(p => [p.id, p.kind, p.status]), ...D.experience.filter(e => !e.end).map(e => [e.company.toLowerCase().split(' ')[0] + '-dayjob', 'svc', 'RUNNING']), ['kubi', 'pet', 'GOOD_BOY'], ['coffee-daemon', 'svc', 'BREWING'], ['f1-highlights', 'media', 'SUNDAY'], ['imposter-syndrome', 'zombie', 'IGNORED']];
@@ -11,20 +11,20 @@ OS.app({ id: 'sysmon', title: 'btop — system monitor', icon: '📊', label: 'M
         ${procs.map(([n, k, s], i) => `<button data-k="${n}" class="w-full text-left grid grid-cols-[50px_1fr_70px_110px] gap-x-2 hover:bg-surface rounded"><span class="text-overlay">${1000 + i * 37}</span><span class="truncate">${n}</span><span>${k}</span><span class="text-green truncate">${s}</span></button>`).join('')}</div></div>`;
     const cv = b.querySelector('[data-g]'), ctx = cv.getContext('2d'), pts = Array(60).fill(5);
     const draw = () => { if (!win.isConnected) return; const W = cv.width = cv.clientWidth * 2, H = cv.height = 160; pts.push(OS.cpu || 5); pts.shift(); b.querySelector('[data-cpu]').textContent = (OS.cpu || 5) + '%';
-      ctx.beginPath(); pts.forEach((v, i) => ctx[i ? 'lineTo' : 'moveTo'](i / 59 * W, H - v / 100 * H)); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fillStyle = OS.chaos ? '#f38ba855' : '#a6e3a144'; ctx.fill(); ctx.strokeStyle = OS.chaos ? '#f38ba8' : '#a6e3a1'; ctx.lineWidth = 3; ctx.stroke(); setTimeout(draw, 1000); };
+      ctx.beginPath(); pts.forEach((v, i) => ctx[i ? 'lineTo' : 'moveTo'](i / 59 * W, H - v / 100 * H)); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fillStyle = OS.chaos ? '#f06a5a55' : '#57d98b44'; ctx.fill(); ctx.strokeStyle = OS.chaos ? '#f06a5a' : '#57d98b'; ctx.lineWidth = 3; ctx.stroke(); setTimeout(draw, 1000); };
     draw();
     b.querySelectorAll('[data-k]').forEach(r => r.onclick = () => { const n = r.dataset.k;
       const msg = { kubi: 'kill: cannot kill kubi: operation not permitted (he is a good boy)', 'imposter-syndrome': 'Killed. It\'ll respawn on Monday though.', 'coffee-daemon': 'SIGTERM ignored. coffee-daemon is load-bearing.' }[n] || `${n}: received SIGTERM… restarted by systemd in 0.4s (Restart=always)`;
       OS.notify('kill', msg, '💀'); r.animate([{ opacity: 1 }, { opacity: .2 }, { opacity: 1 }], { duration: 600 }); });
   } });
 
-OS.app({ id: 'wallpaper', title: 'Wallpapers', icon: '🎨', label: 'Wallpapers', sub: 'themes', color: '#f5c2e7', order: 85, w: 560, h: 380, dock: false,
+OS.app({ id: 'wallpaper', title: 'Wallpapers', icon: '🎨', label: 'Wallpapers', sub: 'themes', color: '#e2a7c9', order: 85, w: 560, h: 380, dock: false,
   render(b) {
     b.innerHTML = `<div class="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3">${OS.walls.map(([c, n, s]) => `<button data-w="${c}" class="group text-left"><div class="${c} relative overflow-hidden h-24 rounded-xl border-2 border-transparent group-hover:border-mauve transition"></div><div class="mt-1 text-[13px] font-semibold">${n}</div><div class="text-[11px] text-overlay">${s}</div></button>`).join('')}</div>`;
     b.querySelectorAll('[data-w]').forEach(x => x.onclick = () => OS.setWall(x.dataset.w));
   } });
 
-OS.app({ id: 'contact', title: 'Contact', icon: '📨', label: 'Contact', sub: 'mailto', color: '#fab387', order: 80, w: 440, h: 400,
+OS.app({ id: 'contact', title: 'Contact', icon: '📨', label: 'Contact', sub: 'mailto', color: '#f5a25d', order: 80, w: 440, h: 400,
   render(b) {
     const P = OS.D.profile;
     b.innerHTML = `<div class="p-6"><div class="text-4xl">📨</div><h2 class="text-xl font-extrabold mt-2">Let's ship something.</h2><p class="text-[13px] text-overlay mt-1">${P.status}. Response time p95: under 24h.</p>

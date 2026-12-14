@@ -68,38 +68,38 @@ window.PORTFOLIO = {
              images: [{ src: 'images/2klips/dashboard.png', caption: 'Grafana dashboard after go-live' }]
              Put the files in the images/ folder (or use any https:// URL). No images → a generated poster is shown. */
   projects: [
-    { id: '2klips', name: '2Klips Dating Platform', kind: 'deploy', icon: '💘', color: '#f38ba8', status: 'STABLE', year: 2026, role: 'Lead DevOps Engineer',
+    { id: '2klips', name: '2Klips Dating Platform', kind: 'deploy', icon: '💘', color: '#f06a5a', status: 'STABLE', year: 2026, role: 'Lead DevOps Engineer',
       summary: 'Planned and migrated a projected 500K-user social app to AWS.',
       description: 'Full cloud migration for a social dating platform targeting 500K+ users: multi-AZ VPC with public/private subnets, NAT gateways and ALB ingress; EKS with auto-scaling node groups via Terraform; zero-downtime blue/green deploys through GitHub Actions; RDS Aurora with failover, S3 + CloudFront for media, least-privilege IAM.',
       highlights: ['Provisioning time from days to ~12 minutes with Terraform modules', '99.95% uptime SLA through multi-AZ and automated failover', 'Pipeline runtime cut 40% with parallel GitHub Actions', '~22% lower monthly AWS spend through cost tagging'],
       stack: ['AWS EKS', 'GitHub Actions', 'Terraform', 'ArgoCD', 'CloudFront', 'IAM', 'VPC'],
       arch: [['Users', '📱'], ['CloudFront + ALB', '🌐'], ['EKS', '☸️'], ['Aurora', '🗄️'], ['GitHub Actions', '⚙️']],
       links: { live: 'https://2klips.com/' }, images: [] },
-    { id: 'k8s-engine', name: 'K8s Management Engine', kind: 'svc', icon: '☸️', color: '#89b4fa', status: 'PRODUCTION', year: 2025, role: 'Builder',
+    { id: 'k8s-engine', name: 'K8s Management Engine', kind: 'svc', icon: '☸️', color: '#6cb6ff', status: 'PRODUCTION', year: 2025, role: 'Builder',
       summary: 'FastAPI multi-cluster dashboard for node scaling alerts and pod workload metrics.',
       description: 'A FastAPI tool to manage several Kubernetes clusters from one place: monitors node and image health, visualises cluster status and supports automated node scaling.',
       highlights: ['One pane of glass for multiple clusters', 'Node + image health monitoring', 'Automated node scaling hooks'],
       stack: ['Python', 'FastAPI', 'Kubernetes API', 'Jenkins'],
       arch: [['Operator UI', '🖥️'], ['FastAPI', '⚡'], ['K8s API ×N', '☸️'], ['Health checks', '💓'], ['Autoscale', '📈']], links: {}, images: [] },
-    { id: 'cis-hardener', name: 'Ubuntu CIS Hardener', kind: 'cronjob', icon: '🛡️', color: '#a6e3a1', status: 'LIVE @ UBUCON25', year: 2025, role: 'Author & speaker',
+    { id: 'cis-hardener', name: 'Ubuntu CIS Hardener', kind: 'cronjob', icon: '🛡️', color: '#57d98b', status: 'LIVE @ UBUCON25', year: 2025, role: 'Author & speaker',
       summary: 'Automated, repeatable OS hardening profiles, presented at UbuCon Asia 2025.',
       description: 'Ansible playbooks plus Wazuh SCA checks that harden Ubuntu to the CIS Benchmark. Took the VM template from a score of 45 to 83, and was presented on stage at UbuCon Asia 2025.',
       highlights: ['CIS score 45 → 83', 'Repeatable via Ansible', 'Presented at UbuCon Asia 2025'],
       stack: ['Ansible', 'Wazuh', 'Bash', 'Ubuntu'],
       arch: [['Ubuntu VM', '🐧'], ['Ansible', '🅰️'], ['Wazuh SCA', '🔍'], ['Score 83', '✅'], ['Golden image', '🏆']], links: {}, images: [] },
-    { id: 'sabai-dammi', name: 'Sabai / Dammi Pipelines', kind: 'deploy', icon: '🛒', color: '#fab387', status: 'ROLLING_UPDATE', year: 2025, role: 'DevOps architect',
+    { id: 'sabai-dammi', name: 'Sabai / Dammi Pipelines', kind: 'deploy', icon: '🛒', color: '#f5a25d', status: 'ROLLING_UPDATE', year: 2025, role: 'DevOps architect',
       summary: 'Deployment pipelines and multi-environment orchestration with container integrity checks.',
       description: 'DevOps architecture and CI/CD for two products: Docker image builds, Trivy scanning, Traefik routing and deployment workflows teams can run on their own.',
       highlights: ['Repeatable commit-to-prod path', 'Image scanning with Trivy', 'Multi-environment orchestration'],
       stack: ['Docker', 'GitHub Actions', 'Traefik', 'Trivy'],
       arch: [['git push', '🧑‍💻'], ['CI', '⚙️'], ['Trivy scan', '🔍'], ['Registry', '📦'], ['Traefik', '🚦']], links: {}, images: [] },
-    { id: 'tshoot', name: 'tshoot', kind: 'bin', icon: '🩺', color: '#94e2d5', status: 'v1.0.0', year: 2026, role: 'Author',
+    { id: 'tshoot', name: 'tshoot', kind: 'bin', icon: '🩺', color: '#3fc9c9', status: 'v1.0.0', year: 2026, role: 'Author',
       summary: 'Zero-dependency Go TUI for instant Linux server diagnostics.',
       description: 'One dashboard for CPU, memory, disk, ports, containers and network on any Linux box. Single static Go binary, reads straight from /proc and the Docker API.',
       highlights: ['Zero dependencies, single binary', 'CPU, memory, disk, ports, containers, network', 'Released via GitHub Actions'],
       stack: ['Go', 'Linux /proc', 'Docker API', 'GitHub Actions'],
       arch: [['/proc', '🐧'], ['Go collectors', '🐹'], ['Docker API', '🐳'], ['TUI', '🖥️']], links: {}, images: [] },
-    { id: 'squeeze', name: 'Squeeze', kind: 'svc', icon: '🗜️', color: '#cba6f7', status: 'LIVE', year: 2026, role: 'Author',
+    { id: 'squeeze', name: 'Squeeze', kind: 'svc', icon: '🗜️', color: '#3daee9', status: 'LIVE', year: 2026, role: 'Author',
       summary: 'Privacy-first, in-browser image compressor and converter.',
       description: 'Compress and convert JPEG, PNG and WebP entirely in the browser with the Canvas API. Files never leave the device; batch processing supported.',
       highlights: ['Nothing is uploaded', 'Batch compress + convert', 'Plain HTML/CSS/JS'],
@@ -117,6 +117,15 @@ window.PORTFOLIO = {
     { name: 'v1', url: 'https://v1.sushantprasai.com.np', icon: '🕰️', desc: 'Portfolio v1. Where it all started.' },
     { name: 'under', url: 'https://under.sushantprasai.com.np', icon: '🚧', desc: 'Under construction. Something is cooking.' },
     { name: '2Klips', url: 'https://2klips.com/', icon: '💘', desc: 'Platform I migrated to AWS EKS.' }
+  ],
+
+  /* ---------- home-screen folders ----------
+     Each entry becomes a desktop/phone icon that opens the Files app at
+     { place: id }. No extra app or renderer — files.js already handles it. */
+  folders: [
+    { id: 'experience', label: 'Experience',     sub: '~/Experience',     icon: '💼', color: '#6cb6ff' },
+    { id: 'certs',      label: 'Certifications', sub: '~/Certifications', icon: '🎓', color: '#57d98b' },
+    { id: 'skills',     label: 'Skills',         sub: '~/Skills',         icon: '🧰', color: '#3fc9c9' },
   ],
 
   /* ---------- skills ----------
@@ -165,7 +174,7 @@ window.PORTFOLIO = {
     { name: 'Nginx', cat: 'Networking', slug: 'nginx', color: '#009639', does: 'balance' },
     { name: 'Apache', cat: 'Networking', slug: 'apache', color: '#d22128', does: 'balance' },
     { name: 'HAProxy', cat: 'Networking', slug: '', color: '#106da9', does: 'balance' },
-    { name: 'TCP/IP', cat: 'Networking', slug: '', color: '#45475a', does: 'ping' },
+    { name: 'TCP/IP', cat: 'Networking', slug: '', color: '#454545', does: 'ping' },
     { name: 'Traefik', cat: 'Networking', slug: 'traefikproxy', color: '#24a1c1', does: 'balance' }
   ],
 

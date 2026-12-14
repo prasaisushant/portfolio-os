@@ -16,9 +16,9 @@ const now = () => performance.now();
 /* ---------- behaviour library: hv = [hover emoji, hover motion], tip = tooltip, click(b, S) ---------- */
 const BEHAVIOURS = {
   explode: { hv: ['💦', 'shake'], tip: 'nervous about the build. click to run it', click(b, S) { S.burst(b.x, b.y, b.color, 18, 7); b.hideUntil = now() + 1800; S.say(b, 'Build #1337 failed 💥 retrying…'); setTimeout(() => S.say(b, 'Build #1338 passed ✅'), 1900); } },
-  pipeline: { hv: ['✅', 'pulse'], tip: 'click to trigger a workflow', click(b, S) { ['lint', 'test', 'build', 'deploy'].forEach((st, i) => setTimeout(() => { S.ring(b.x, b.y, '#a6e3a1', 40 + i * 12); S.say(b, `✓ ${st}`); }, i * 380)); } },
+  pipeline: { hv: ['✅', 'pulse'], tip: 'click to trigger a workflow', click(b, S) { ['lint', 'test', 'build', 'deploy'].forEach((st, i) => setTimeout(() => { S.ring(b.x, b.y, '#57d98b', 40 + i * 12); S.say(b, `✓ ${st}`); }, i * 380)); } },
   idempotent: { hv: ['🔁', 'wobble'], tip: 'click: converge everyone nearby into a neat row', click(b, S) { const n = S.near(b, 220).slice(0, 6); n.forEach((o, i) => { o.tx = b.x + (i + 1) * (b.r * 2.1) * (i % 2 ? -1 : 1) * .5 * (i + 1) / (i + 1); o.ty = b.y; o.pullUntil = now() + 900; }); S.say(b, `ok=${n.length + 1} changed=${n.length} failed=0`); } },
-  plan: { hv: ['📝', 'ghost'], tip: 'shows a plan on hover; click to apply', click(b, S) { const g = b.ghost || S.randPos(b.r); S.ring(b.x, b.y, '#7b42bc', 30); b.x = g.x; b.y = g.y; b.vx = b.vy = 0; S.ring(b.x, b.y, '#cba6f7', 50); b.ghost = null; S.say(b, 'Apply complete! 1 changed.'); } },
+  plan: { hv: ['📝', 'ghost'], tip: 'shows a plan on hover; click to apply', click(b, S) { const g = b.ghost || S.randPos(b.r); S.ring(b.x, b.y, '#7b42bc', 30); b.x = g.x; b.y = g.y; b.vx = b.vy = 0; S.ring(b.x, b.y, '#3daee9', 50); b.ghost = null; S.say(b, 'Apply complete! 1 changed.'); } },
   sync: { hv: ['🔄', 'spin'], tip: 'click: everyone returns to desired state', click(b, S) { S.syncUntil = now() + 1400; S.say(b, 'Synced ✓ Healthy'); } },
   rewind: { hv: ['⏪', 'wobble'], tip: 'click to rewind its own history', click(b, S) { if (b.hist.length > 5) { b.rewind = b.hist.slice().reverse(); b.hist = []; S.say(b, 'git reset --hard HEAD~60'); } else S.say(b, 'nothing to revert (move me first)'); } },
   autoscale: { hv: ['📈', 'grow'], tip: 'click: scales out under load', click(b, S) { for (let i = 0; i < 3; i++) S.add(Object.assign({}, b.s), { x: b.x + (i - 1) * b.r, y: b.y - b.r, r: b.r * .6, temp: now() + 6000, vy: -6, vx: (i - 1) * 3 }); S.say(b, 'ASG: desired 1 → 4'); } },
@@ -31,13 +31,13 @@ const BEHAVIOURS = {
   vortex: { hv: ['🌀', 'spin'], tip: 'click to start a chart vortex', click(b, S) { S.vortex = { b, until: now() + 2200 }; S.say(b, 'helm upgrade --install whirlpool'); } },
   scrape: { hv: ['🎯', 'pulse'], tip: 'click to scrape every target', click(b, S) { S.links = { b, until: now() + 1800 }; S.say(b, `up{job="stack"} = ${S.bodies.length}`); } },
   trails: { hv: ['📊', 'wobble'], tip: 'click: paints a dashboard as it moves', click(b, S) { b.trailUntil = now() + 6000; b.vx += (Math.random() - .5) * 30; b.vy -= 14; S.say(b, 'panel added ✨'); } },
-  logs: { hv: ['📜', 'tick'], tip: 'click to tail its logs', click(b, S) { ['INFO ready', 'WARN disk 81%', 'INFO scrape ok', 'ERROR it was DNS', 'INFO resolved'].forEach((l, i) => setTimeout(() => S.floatText(b.x, b.y - b.r, l, l.startsWith('ERR') ? '#f38ba8' : l.startsWith('WARN') ? '#f9e2af' : '#a6e3a1'), i * 260)); } },
+  logs: { hv: ['📜', 'tick'], tip: 'click to tail its logs', click(b, S) { ['INFO ready', 'WARN disk 81%', 'INFO scrape ok', 'ERROR it was DNS', 'INFO resolved'].forEach((l, i) => setTimeout(() => S.floatText(b.x, b.y - b.r, l, l.startsWith('ERR') ? '#f06a5a' : l.startsWith('WARN') ? '#e8c468' : '#57d98b'), i * 260)); } },
   scan: { hv: ['🔍', 'eye'], tip: 'click: radar scan, kills nearby bugs', click(b, S) { S.ring(b.x, b.y, '#89dceb', 220, 900); const k = S.killBugs(b.x, b.y, 220); S.say(b, k ? `${k} CVE(s) found and patched` : '0 vulnerabilities. Nice.'); } },
   shield: { hv: ['🛡️', 'pulse'], tip: 'click: hardened shield repels everything', click(b, S) { b.shieldUntil = now() + 5000; S.say(b, 'CIS score 45 → 83 🛡️'); } },
   firewall: { hv: ['🧱', 'shake'], tip: 'click: drops a firewall in the middle of the board', click(b, S) { S.wall = { x: b.x, until: now() + 5000 }; S.say(b, 'DROP all from 0.0.0.0/0'); } },
   slither: { hv: ['🐍', 'wobble'], tip: 'click to let it slither', click(b, S) { b.slitherUntil = now() + 3000; S.say(b, 'import antigravity'); } },
   dash: { hv: ['⚡', 'shake'], tip: 'click for an async sprint', click(b, S) { b.vx = (b.x < S.W / 2 ? 1 : -1) * 40; b.vy = -6; b.trailUntil = now() + 900; S.say(b, '200 OK in 3ms'); } },
-  nan: { hv: ['🤔', 'wobble'], tip: 'hover: 0.1 + 0.2. click: type coercion', click(b, S) { b.color = OS.rand(['#f7df1e', '#f38ba8', '#89b4fa', '#a6e3a1']); S.say(b, OS.rand(['NaN', '[object Object]', 'undefined is not a function', '"11" - 1 = 10', '[] + {} = "[object Object]"'])); } },
+  nan: { hv: ['🤔', 'wobble'], tip: 'hover: 0.1 + 0.2. click: type coercion', click(b, S) { b.color = OS.rand(['#f7df1e', '#f06a5a', '#6cb6ff', '#57d98b']); S.say(b, OS.rand(['NaN', '[object Object]', 'undefined is not a function', '"11" - 1 = 10', '[] + {} = "[object Object]"'])); } },
   goroutines: { hv: ['🐹', 'bob'], tip: 'click: go func() × 8', click(b, S) { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; S.particles.push({ x: b.x, y: b.y, vx: Math.cos(a) * 6, vy: Math.sin(a) * 6, life: 70, t: 0, txt: '🐹' }); } S.say(b, 'WaitGroup.Wait() ✓'); } },
   shockwave: { hv: ['💣', 'shake'], tip: 'click: blast radius', click(b, S) { S.ring(b.x, b.y, '#4eaa25', 260, 600); S.bodies.forEach(o => { if (o === b) return; const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy) || 1; if (d < 300) { o.vx += dx / d * (300 - d) / 12; o.vy += dy / d * (300 - d) / 12; } }); S.say(b, ':(){ :|:& };: (just kidding)'); } },
   penguin: { hv: ['🐧', 'waddle'], tip: 'click: belly slide', click(b, S) { b.slideUntil = now() + 2500; b.vx = (Math.random() < .5 ? -1 : 1) * 18; S.say(b, 'sudo slide --force'); } },
@@ -46,7 +46,7 @@ const BEHAVIOURS = {
   ping: { hv: ['📡', 'pulse'], tip: 'click: ping a random ball', click(b, S) { const o = OS.rand(S.bodies.filter(x => x !== b)); if (!o) return; S.packet(b, o, () => S.packet(o, b, () => S.say(b, `64 bytes from ${o.s.name}: time=${(Math.random() * 30 + 2).toFixed(1)}ms`))); } }
 };
 
-OS.app({ id: 'stacksmash', title: 'Stack Smash — my toolbox, but bouncy', icon: '🎱', label: 'Stack Smash', sub: 'toolbox.app', color: '#a6e3a1', order: 50, w: 820, h: 540,
+OS.app({ id: 'stacksmash', title: 'Stack Smash — my toolbox, but bouncy', icon: '🎱', label: 'Stack Smash', sub: 'toolbox.app', color: '#57d98b', order: 50, w: 820, h: 540,
   render(body, win) {
     body.innerHTML = `<div class="relative h-full flex flex-col"><div class="relative flex-1 min-h-0"><canvas class="absolute inset-0 w-full h-full block touch-none"></canvas>
       <div data-tip class="absolute pointer-events-none hidden glass rounded-lg px-2 py-1 text-[11px] font-mono z-10"></div>
@@ -69,9 +69,9 @@ OS.app({ id: 'stacksmash', title: 'Stack Smash — my toolbox, but bouncy', icon
     S.flash = () => S.fx.push({ t0: now(), ms: 250, draw: k => { ctx.fillStyle = `rgba(255,255,255,${.5 * (1 - k)})`; ctx.fillRect(0, 0, S.W, S.H); } });
     S.burst = (x, y, col, n, sp) => { for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = Math.random() * sp + 2; S.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3, life: 60, t: 0, col, r: 3 + Math.random() * 4 }); } };
     S.floatText = (x, y, txt, col) => S.particles.push({ x: x + (Math.random() - .5) * 30, y, vx: 0, vy: -1.2, life: 80, t: 0, txt, col, mono: true, g: 0 });
-    S.packet = (a, b, done) => S.fx.push({ t0: now(), ms: 420, done, draw: k => { const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; ctx.fillStyle = '#f9e2af'; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); } });
+    S.packet = (a, b, done) => S.fx.push({ t0: now(), ms: 420, done, draw: k => { const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; ctx.fillStyle = '#e8c468'; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); } });
     S.randPos = r => ({ x: r + Math.random() * (S.W - 2 * r), y: r + Math.random() * (S.H * .6) });
-    S.killBugs = (x, y, R) => { let k = 0; S.bugs = S.bugs.filter(g => { if (Math.hypot(g.x - x, g.y - y) < R) { k++; S.burst(g.x, g.y, '#a6e3a1', 8, 4); return false; } return true; }); S.squashed += k; score(); return k; };
+    S.killBugs = (x, y, R) => { let k = 0; S.bugs = S.bugs.filter(g => { if (Math.hypot(g.x - x, g.y - y) < R) { k++; S.burst(g.x, g.y, '#57d98b', 8, 4); return false; } return true; }); S.squashed += k; score(); return k; };
     const score = () => body.querySelector('[data-score]').textContent = `bugs squashed: ${S.squashed}`;
     populate('');
 
@@ -79,18 +79,18 @@ OS.app({ id: 'stacksmash', title: 'Stack Smash — my toolbox, but bouncy', icon
     let drag = null, down = null; const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const hit = p => { for (let i = S.bodies.length - 1; i >= 0; i--) { const b = S.bodies[i]; if (!b.hideUntil && Math.hypot(b.x - p.x, b.y - p.y) < b.r) return b; } return null; };
     cv.addEventListener('pointerdown', e => { const p = pos(e); const g = S.bugs.find(g => Math.hypot(g.x - p.x, g.y - p.y) < 16);
-      if (g) { S.bugs.splice(S.bugs.indexOf(g), 1); S.squashed++; score(); S.burst(g.x, g.y, '#a6e3a1', 10, 5); if (S.squashed % 5 === 0) OS.notify('Stack Smash', `${S.squashed} bugs squashed. QA wants your number.`, '🐛'); return; }
+      if (g) { S.bugs.splice(S.bugs.indexOf(g), 1); S.squashed++; score(); S.burst(g.x, g.y, '#57d98b', 10, 5); if (S.squashed % 5 === 0) OS.notify('Stack Smash', `${S.squashed} bugs squashed. QA wants your number.`, '🐛'); return; }
       const b = hit(p); down = { p, b, t: now(), moved: false }; if (b) { cv.setPointerCapture(e.pointerId); drag = { b, lx: p.x, ly: p.y, vx: 0, vy: 0 }; } });
     cv.addEventListener('pointermove', e => { const p = pos(e);
       if (drag) { if (down && Math.hypot(p.x - down.p.x, p.y - down.p.y) > 6) down.moved = true; drag.vx = p.x - drag.lx; drag.vy = p.y - drag.ly; drag.lx = p.x; drag.ly = p.y; drag.b.x = p.x; drag.b.y = p.y; drag.b.vx = drag.b.vy = 0; }
       const h = hit(p); if (h !== S.hover) { S.hover = h; if (h && !h.ghost && h.does === 'plan') h.ghost = S.randPos(h.r); }
       cv.style.cursor = h ? 'pointer' : 'default';
-      if (h) { const B = BEHAVIOURS[h.does]; tipEl.innerHTML = `<b style="color:${h.s.color === '#45475a' ? '#cdd6f4' : mix(h.s.color, 'w', .35)}">${OS.esc(h.s.name)}</b> <span class="text-overlay">${h.s.cat}</span><br/>${h.does === 'nan' ? '0.1 + 0.2 = 0.30000000000000004' : B.tip}`; tipEl.classList.remove('hidden'); tipEl.style.left = Math.min(p.x + 14, S.W - 230) + 'px'; tipEl.style.top = Math.max(4, p.y - 46) + 'px'; } else tipEl.classList.add('hidden'); });
+      if (h) { const B = BEHAVIOURS[h.does]; tipEl.innerHTML = `<b style="color:${h.s.color === '#454545' ? '#eaeaea' : mix(h.s.color, 'w', .35)}">${OS.esc(h.s.name)}</b> <span class="text-overlay">${h.s.cat}</span><br/>${h.does === 'nan' ? '0.1 + 0.2 = 0.30000000000000004' : B.tip}`; tipEl.classList.remove('hidden'); tipEl.style.left = Math.min(p.x + 14, S.W - 230) + 'px'; tipEl.style.top = Math.max(4, p.y - 46) + 'px'; } else tipEl.classList.add('hidden'); });
     cv.addEventListener('pointerleave', () => { S.hover = null; tipEl.classList.add('hidden'); });
     cv.addEventListener('pointerup', e => { const p = pos(e);
       if (drag) { if (down && !down.moved) { const b = drag.b; if (b.pod) { S.burst(b.x, b.y, b.color, 10, 5); b.x = b.x + (Math.random() - .5) * 40; b.y = -20; S.say(b, 'CrashLoop → restarted ✓'); } else { BEHAVIOURS[b.does].click(b, S); OS.log(`stack smash: ${OS.esc(b.s.name)} → ${b.does}`); } }
         else { drag.b.vx = drag.vx * 1.3; drag.b.vy = drag.vy * 1.3; } drag = null; }
-      else if (down && !down.b && OS.isMobile()) S.ring(p.x, p.y, '#cba6f7', 30);
+      else if (down && !down.b && OS.isMobile()) S.ring(p.x, p.y, '#3daee9', 30);
       down = null; });
     body.querySelector('[data-cat]').onchange = e => populate(e.target.value);
     body.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { const a = x.dataset.a;
@@ -169,18 +169,18 @@ OS.app({ id: 'stacksmash', title: 'Stack Smash — my toolbox, but bouncy', icon
       // state overlays
       if (b.boxUntil > t) { ctx.strokeStyle = '#2496ed'; ctx.lineWidth = 2; ctx.strokeRect(x - r - 4, y - r - 4, 2 * r + 8, 2 * r + 8); }
       if (b.shieldUntil > t) { ctx.strokeStyle = `rgba(148,226,213,${.5 + .3 * Math.sin(t / 100)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r + 16, 0, 7); ctx.stroke(); }
-      if (b.frozenUntil > t) { ctx.strokeStyle = '#cdd6f4'; ctx.setLineDash([4, 4]); ctx.strokeRect(x - r - 6, y - r - 6, 2 * r + 12, 2 * r + 12); ctx.setLineDash([]);
-        if (b.updating) { const k = Math.min(1, (t - b.updating) / 3500); ctx.fillStyle = '#11111b'; ctx.fillRect(x - r, y + r + 8, 2 * r, 6); ctx.fillStyle = '#0078d6'; ctx.fillRect(x - r, y + r + 8, 2 * r * k, 6); } } else b.updating = 0;
+      if (b.frozenUntil > t) { ctx.strokeStyle = '#eaeaea'; ctx.setLineDash([4, 4]); ctx.strokeRect(x - r - 6, y - r - 6, 2 * r + 12, 2 * r + 12); ctx.setLineDash([]);
+        if (b.updating) { const k = Math.min(1, (t - b.updating) / 3500); ctx.fillStyle = '#111111'; ctx.fillRect(x - r, y + r + 8, 2 * r, 6); ctx.fillStyle = '#0078d6'; ctx.fillRect(x - r, y + r + 8, 2 * r * k, 6); } } else b.updating = 0;
       if (hov) { ctx.font = `${r * .7}px serif`; ctx.textAlign = 'center'; ctx.fillText(B.hv[0], x + r * .8, y - r * .8 - Math.abs(Math.sin(t / 180)) * 4);
-        if (mo === 'ghost' && b.ghost) { ctx.setLineDash([5, 5]); ctx.strokeStyle = '#cba6f7'; ctx.beginPath(); ctx.arc(b.ghost.x, b.ghost.y, b.r, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(b.ghost.x, b.ghost.y); ctx.stroke(); ctx.setLineDash([]); ctx.font = '11px JetBrains Mono'; ctx.fillStyle = '#cba6f7'; ctx.fillText('+ 1 to change', b.ghost.x, b.ghost.y - b.r - 6); }
+        if (mo === 'ghost' && b.ghost) { ctx.setLineDash([5, 5]); ctx.strokeStyle = '#3daee9'; ctx.beginPath(); ctx.arc(b.ghost.x, b.ghost.y, b.r, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(b.ghost.x, b.ghost.y); ctx.stroke(); ctx.setLineDash([]); ctx.font = '11px JetBrains Mono'; ctx.fillStyle = '#3daee9'; ctx.fillText('+ 1 to change', b.ghost.x, b.ghost.y - b.r - 6); }
         if (mo === 'flash' && Math.sin(t / 90) > .9) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x, y, r + 6, 0, 7); ctx.fill(); }
         if (mo === 'eye') { ctx.strokeStyle = 'rgba(137,220,235,.5)'; ctx.beginPath(); ctx.arc(x, y, r + 8 + (t / 10) % 30, 0, 7); ctx.stroke(); }
-        if (mo === 'tick') { ctx.font = '10px JetBrains Mono'; ctx.fillStyle = '#a6e3a1'; ctx.fillText(new Date().toISOString().slice(11, 19), x, y + r + 14); } }
-      if (b.say && b.sayUntil > t) { ctx.font = '600 11px JetBrains Mono'; const w = ctx.measureText(b.say).width + 14, bx = Math.max(4, Math.min(S.W - w - 4, x - w / 2)), by = y - r - 34; ctx.fillStyle = 'rgba(17,17,27,.9)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, w, 22, 8) : ctx.rect(bx, by, w, 22); ctx.fill(); ctx.fillStyle = '#cdd6f4'; ctx.textAlign = 'left'; ctx.fillText(b.say, bx + 7, by + 15); }
+        if (mo === 'tick') { ctx.font = '10px JetBrains Mono'; ctx.fillStyle = '#57d98b'; ctx.fillText(new Date().toISOString().slice(11, 19), x, y + r + 14); } }
+      if (b.say && b.sayUntil > t) { ctx.font = '600 11px JetBrains Mono'; const w = ctx.measureText(b.say).width + 14, bx = Math.max(4, Math.min(S.W - w - 4, x - w / 2)), by = y - r - 34; ctx.fillStyle = 'rgba(17,17,27,.9)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, w, 22, 8) : ctx.rect(bx, by, w, 22); ctx.fill(); ctx.fillStyle = '#eaeaea'; ctx.textAlign = 'left'; ctx.fillText(b.say, bx + 7, by + 15); }
     };
     S.draw = () => {
       const t = now(); if (Math.abs(cv.clientWidth - S.W) > 1 || Math.abs(cv.clientHeight - S.H) > 1) refit(); ctx.clearRect(0, 0, S.W, S.H);
-      ctx.strokeStyle = 'rgba(108,112,134,.08)'; ctx.lineWidth = 1; for (let x = 0; x < S.W; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, S.H); ctx.stroke(); } for (let y = 0; y < S.H; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(S.W, y); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(124,124,124,.08)'; ctx.lineWidth = 1; for (let x = 0; x < S.W; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, S.H); ctx.stroke(); } for (let y = 0; y < S.H; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(S.W, y); ctx.stroke(); }
       if (S.wall && S.wall.until > t) { ctx.fillStyle = 'rgba(243,139,168,.25)'; ctx.fillRect(S.wall.x - 4, 0, 8, S.H); ctx.font = '16px serif'; for (let y = 10; y < S.H; y += 26) ctx.fillText('🧱', S.wall.x - 9, y + 14); }
       if (S.links && S.links.until > t) { ctx.strokeStyle = 'rgba(230,82,44,.5)'; ctx.lineWidth = 1; S.bodies.forEach(o => { if (o === S.links.b) return; ctx.beginPath(); ctx.moveTo(S.links.b.x, S.links.b.y); ctx.lineTo(o.x, o.y); ctx.stroke(); }); }
       S.bodies.forEach(b => { if (b.trail.length > 1) { ctx.strokeStyle = b.color; ctx.lineWidth = b.r * .5; ctx.lineCap = 'round'; ctx.globalAlpha = .35; ctx.beginPath(); b.trail.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.stroke(); ctx.globalAlpha = 1; } });

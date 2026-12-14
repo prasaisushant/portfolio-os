@@ -32,7 +32,7 @@ The top-bar "career uptime", the terminal `experience` git log, the resume and F
 **New project** → add to `projects`. It gets a folder in Files, a row in
 `projects` / `kubectl get pods`, a resume entry and a launcher result.
 ```js
-{ id: 'my-tool', name: 'My Tool', kind: 'svc', icon: '🧰', color: '#89b4fa', status: 'LIVE', year: 2027, role: 'Author',
+{ id: 'my-tool', name: 'My Tool', kind: 'svc', icon: '🧰', color: '#6cb6ff', status: 'LIVE', year: 2027, role: 'Author',
   summary: 'One line.', description: 'A paragraph.', highlights: ['Impact 1', 'Impact 2'],
   stack: ['Go', 'Docker'], arch: [['Client', '🖥️'], ['API', '⚡'], ['DB', '🗄️']],
   links: { live: 'https://…', repo: 'https://github.com/…' } },   // links are optional

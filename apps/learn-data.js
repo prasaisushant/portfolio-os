@@ -6,13 +6,13 @@ window.LEARN = {
 
   /* ---------- OSI model (used by Hop by hop, device cards and the Packet journey) ---------- */
   osi: [
-    { n: 7, name: 'Application', pdu: 'Data', color: '#f38ba8', protocols: ['HTTP/HTTPS', 'DNS', 'SSH', 'SMTP', 'gRPC'], what: 'What the app speaks. Requests, responses, queries.', devices: ['lb', 'web', 'firewall', 'dns', 'cdn', 'user'] },
-    { n: 6, name: 'Presentation', pdu: 'Data', color: '#fab387', protocols: ['TLS (encryption)', 'JSON / Protobuf', 'gzip', 'UTF-8'], what: 'How data is encoded, compressed and encrypted.', devices: ['lb', 'web'] },
-    { n: 5, name: 'Session', pdu: 'Data', color: '#f9e2af', protocols: ['TLS session resumption', 'RPC sessions', 'WebSocket'], what: 'Opening, keeping and closing conversations between apps.', devices: ['lb', 'web'] },
-    { n: 4, name: 'Transport', pdu: 'Segment / Datagram', color: '#a6e3a1', protocols: ['TCP', 'UDP', 'QUIC'], what: 'Ports, reliability, ordering, flow control. TCP = reliable, UDP = fast.', devices: ['firewall', 'lb'] },
-    { n: 3, name: 'Network', pdu: 'Packet', color: '#94e2d5', protocols: ['IPv4 / IPv6', 'ICMP (ping)', 'BGP', 'OSPF'], what: 'IP addresses and routing between networks.', devices: ['router', 'firewall', 'core', 'homerouter', 'isp', 'backbone'] },
-    { n: 2, name: 'Data Link', pdu: 'Frame', color: '#89b4fa', protocols: ['Ethernet', 'ARP', 'VLAN (802.1Q)', 'LACP'], what: 'MAC addresses and switching inside one network.', devices: ['tor', 'core', 'homerouter'] },
-    { n: 1, name: 'Physical', pdu: 'Bits', color: '#cba6f7', protocols: ['Copper (Cat6)', 'Fiber (SFP+)', 'DAC', 'Wi-Fi radio'], what: 'Electrical, light or radio signals on a medium.', devices: ['patch', 'cables', 'tor'] }
+    { n: 7, name: 'Application', pdu: 'Data', color: '#f06a5a', protocols: ['HTTP/HTTPS', 'DNS', 'SSH', 'SMTP', 'gRPC'], what: 'What the app speaks. Requests, responses, queries.', devices: ['lb', 'web', 'firewall', 'dns', 'cdn', 'user'] },
+    { n: 6, name: 'Presentation', pdu: 'Data', color: '#f5a25d', protocols: ['TLS (encryption)', 'JSON / Protobuf', 'gzip', 'UTF-8'], what: 'How data is encoded, compressed and encrypted.', devices: ['lb', 'web'] },
+    { n: 5, name: 'Session', pdu: 'Data', color: '#e8c468', protocols: ['TLS session resumption', 'RPC sessions', 'WebSocket'], what: 'Opening, keeping and closing conversations between apps.', devices: ['lb', 'web'] },
+    { n: 4, name: 'Transport', pdu: 'Segment / Datagram', color: '#57d98b', protocols: ['TCP', 'UDP', 'QUIC'], what: 'Ports, reliability, ordering, flow control. TCP = reliable, UDP = fast.', devices: ['firewall', 'lb'] },
+    { n: 3, name: 'Network', pdu: 'Packet', color: '#3fc9c9', protocols: ['IPv4 / IPv6', 'ICMP (ping)', 'BGP', 'OSPF'], what: 'IP addresses and routing between networks.', devices: ['router', 'firewall', 'core', 'homerouter', 'isp', 'backbone'] },
+    { n: 2, name: 'Data Link', pdu: 'Frame', color: '#6cb6ff', protocols: ['Ethernet', 'ARP', 'VLAN (802.1Q)', 'LACP'], what: 'MAC addresses and switching inside one network.', devices: ['tor', 'core', 'homerouter'] },
+    { n: 1, name: 'Physical', pdu: 'Bits', color: '#3daee9', protocols: ['Copper (Cat6)', 'Fiber (SFP+)', 'DAC', 'Wi-Fi radio'], what: 'Electrical, light or radio signals on a medium.', devices: ['patch', 'cables', 'tor'] }
   ],
 
   /* ---------- infrastructure in the Server Room (click any of them) ----------
@@ -38,19 +38,19 @@ window.LEARN = {
   /* ---------- cable types (colour-coded in the room) ---------- */
   /* the middle of the Server Room: generic server racks (add one here and it appears in the room) */
   racks: [
-    { id: 'app', name: 'Kubernetes nodes', icon: '☸️', color: '#89b4fa', sub: 'compute · app tier',
+    { id: 'app', name: 'Kubernetes nodes', icon: '☸️', color: '#6cb6ff', sub: 'compute · app tier',
       what: 'Worker nodes that run the app containers. The scheduler packs pods onto nodes by CPU and memory requests.',
       facts: ['Control plane (API server, etcd, scheduler) usually runs on 3 separate nodes for quorum', 'A node failing? Pods are rescheduled elsewhere in about a minute', 'Each node runs kubelet + a container runtime (containerd)'],
       units: ['k8s-cp-01 · control plane', 'k8s-cp-02 · control plane', 'k8s-cp-03 · control plane', 'k8s-w-01 · 32C / 128G', 'k8s-w-02 · 32C / 128G', 'k8s-w-03 · 32C / 128G', 'k8s-w-04 · GPU node', 'k8s-w-05 · spare'] },
-    { id: 'web', name: 'Web / edge servers', icon: '🌍', color: '#a6e3a1', sub: 'reverse proxy · cache',
+    { id: 'web', name: 'Web / edge servers', icon: '🌍', color: '#57d98b', sub: 'reverse proxy · cache',
       what: 'Reverse proxies and caches in front of the apps: Nginx / HAProxy / Varnish. They serve static files and pass the rest on.',
       facts: ['Caching a page turns 1,000 requests into 1 backend call', 'Keep-alive connections save a TCP + TLS handshake per request', 'Rate limiting here protects everything behind it'],
       units: ['nginx-01 · reverse proxy', 'nginx-02 · reverse proxy', 'varnish-01 · HTTP cache', 'varnish-02 · HTTP cache', 'bastion-01 · SSH jump host', 'dns-01 · internal resolver'] },
-    { id: 'db', name: 'Database servers', icon: '🗃️', color: '#fab387', sub: 'primary · replicas',
+    { id: 'db', name: 'Database servers', icon: '🗃️', color: '#f5a25d', sub: 'primary · replicas',
       what: 'Stateful servers holding the data the apps query: one primary takes writes, replicas take reads and stand by for failover.',
       facts: ['Synchronous replica = zero data loss, but slower writes', 'Backups are only real once you have tested a restore', 'Connection poolers (PgBouncer) stop apps exhausting connections'],
       units: ['pg-01 · PRIMARY', 'pg-02 · sync replica', 'pg-03 · async replica', 'redis-01 · cache', 'redis-02 · cache replica', 'pgbouncer-01 · pooler'] },
-    { id: 'ops', name: 'Monitoring & backup', icon: '📈', color: '#cba6f7', sub: 'observability · DR',
+    { id: 'ops', name: 'Monitoring & backup', icon: '📈', color: '#3daee9', sub: 'observability · DR',
       what: 'The servers that watch the others and keep copies: metrics, logs, alerting and backups.',
       facts: ['Metrics (Prometheus), logs (Loki/ELK), traces (Tempo/Jaeger) = the 3 pillars', '3-2-1 backups: 3 copies, 2 media, 1 offsite', 'Alert on symptoms users feel, not on every CPU spike'],
       units: ['prom-01 · metrics', 'loki-01 · logs', 'grafana-01 · dashboards', 'alertmgr-01 · paging', 'backup-01 · restic / velero', 'tape-01 · offsite copies'] },
@@ -130,11 +130,11 @@ window.LEARN = {
   /* what is inside one server: shown when a rack is opened */
   anatomy: [['🧠', 'CPU', '2 sockets, 16 to 64 cores each'], ['🧮', 'RAM', 'ECC memory, 128 GB to 2 TB'], ['💽', 'Disks', 'NVMe / SSD in hot-swap bays, RAID'], ['🔌', 'NICs', '2× 25G to the ToR switch, bonded (LACP)'], ['⚡', 'PSUs', '2 power supplies on A + B feeds'], ['🛠️', 'BMC', 'iDRAC / iLO / IPMI: remote console + power']],
   cables: [
-    { id: 'cat6',  name: 'Cat6A copper (RJ45)', color: '#89b4fa', speed: '10 Gbps', reach: '100 m', use: 'Server NICs, management ports, office networks. Cheap and easy, but power-hungry at 10G.' },
-    { id: 'fiber', name: 'OM4 multimode fiber (LC)', color: '#94e2d5', speed: '10–100 Gbps', reach: '~100–400 m', use: 'Switch-to-switch inside the data hall. Light instead of electricity: no interference, thin, long reach.' },
-    { id: 'sm',    name: 'Single-mode fiber (OS2)', color: '#f9e2af', speed: '100–400 Gbps', reach: '10 km+', use: 'Between buildings and to ISPs. Tiny core, lasers, very long distances.' },
-    { id: 'dac',   name: 'DAC twinax (SFP28)', color: '#585b70', speed: '25–100 Gbps', reach: '≤ 5 m', use: 'Server to top-of-rack switch in the same rack. Copper with transceivers built in: cheapest, lowest latency.' },
-    { id: 'power', name: 'Power C13/C14', color: '#f38ba8', speed: '—', reach: '—', use: 'PDU to server PSU. A + B feeds from separate circuits so one tripped breaker does not take the rack down.' }
+    { id: 'cat6',  name: 'Cat6A copper (RJ45)', color: '#6cb6ff', speed: '10 Gbps', reach: '100 m', use: 'Server NICs, management ports, office networks. Cheap and easy, but power-hungry at 10G.' },
+    { id: 'fiber', name: 'OM4 multimode fiber (LC)', color: '#3fc9c9', speed: '10–100 Gbps', reach: '~100–400 m', use: 'Switch-to-switch inside the data hall. Light instead of electricity: no interference, thin, long reach.' },
+    { id: 'sm',    name: 'Single-mode fiber (OS2)', color: '#e8c468', speed: '100–400 Gbps', reach: '10 km+', use: 'Between buildings and to ISPs. Tiny core, lasers, very long distances.' },
+    { id: 'dac',   name: 'DAC twinax (SFP28)', color: '#5a5a5a', speed: '25–100 Gbps', reach: '≤ 5 m', use: 'Server to top-of-rack switch in the same rack. Copper with transceivers built in: cheapest, lowest latency.' },
+    { id: 'power', name: 'Power C13/C14', color: '#f06a5a', speed: '—', reach: '—', use: 'PDU to server PSU. A + B feeds from separate circuits so one tripped breaker does not take the rack down.' }
   ],
 
   /* ---------- packet journey: one HTTPS request, hop by hop ---------- */

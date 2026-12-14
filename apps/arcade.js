@@ -10,7 +10,7 @@ const canvasIn = (el, cls = '') => { const cv = OS.h(`<canvas class="absolute in
 
 /* ======================= F1 GRAND PRIX ======================= */
 const TRACK_PTS = [[300, 1300], [300, 500], [480, 260], [880, 240], [1060, 440], [1000, 700], [1200, 860], [1500, 720], [1600, 360], [1900, 240], [2160, 400], [2180, 800], [1920, 1000], [2120, 1200], [2000, 1420], [1500, 1440], [1200, 1260], [900, 1440], [520, 1470]];
-const TEAMS = [{ team: 'Kubi Racing', drv: 'YOU', col: '#cba6f7', player: true }, { team: 'Scuderia Pipeline', drv: 'J. Enkins', col: '#e0112b', skill: .97 }, { team: 'Team Rollback', drv: 'T. Erraform', col: '#89b4fa', skill: .95 }, { team: 'Canary Racing', drv: 'A. Nsible', col: '#f9e2af', skill: .93 }, { team: 'Null Pointer F1', drv: 'K. Ubectl', col: '#fab387', skill: .9 }];
+const TEAMS = [{ team: 'Kubi Racing', drv: 'YOU', col: '#3daee9', player: true }, { team: 'Scuderia Pipeline', drv: 'J. Enkins', col: '#e0112b', skill: .97 }, { team: 'Team Rollback', drv: 'T. Erraform', col: '#6cb6ff', skill: .95 }, { team: 'Canary Racing', drv: 'A. Nsible', col: '#e8c468', skill: .93 }, { team: 'Null Pointer F1', drv: 'K. Ubectl', col: '#f5a25d', skill: .9 }];
 function buildTrack() {
   const P = TRACK_PTS, n = P.length, raw = [];
   for (let i = 0; i < n; i++) { const p0 = P[(i - 1 + n) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n];
@@ -29,7 +29,7 @@ function drawCar(ctx, c, s = 1) {
   ctx.fillStyle = c.col; ctx.beginPath(); ctx.moveTo(19, -1.6); ctx.lineTo(19, 1.6); ctx.lineTo(4, 3.4); ctx.lineTo(-8, 5); ctx.lineTo(-14, 4); ctx.lineTo(-14, -4); ctx.lineTo(-8, -5); ctx.lineTo(4, -3.4); ctx.closePath(); ctx.fill(); // body
   ctx.fillRect(15, -8, 4, 16); ctx.fillStyle = '#222'; ctx.fillRect(-18, -7.5, 4, 15); // front + rear wing
   ctx.fillStyle = c.col; ctx.fillRect(-17.5, -7, 2.5, 14);
-  ctx.fillStyle = '#1e1e2e'; ctx.beginPath(); ctx.ellipse(-1, 0, 4.2, 2.4, 0, 0, 7); ctx.fill(); // cockpit
+  ctx.fillStyle = '#1e1e1e'; ctx.beginPath(); ctx.ellipse(-1, 0, 4.2, 2.4, 0, 0, 7); ctx.fill(); // cockpit
   ctx.strokeStyle = '#9399b2'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(-1, 0, 3.6, -1.2, 1.2); ctx.stroke(); // halo
   ctx.fillStyle = '#fff'; ctx.fillRect(6, -.6, 7, 1.2);
   ctx.restore();
@@ -42,7 +42,7 @@ function f1Game(el, api) {
   b.lineJoin = b.lineCap = 'round';
   path(); b.strokeStyle = '#c9b98f'; b.lineWidth = T.W + 70; b.stroke(); // gravel runoff
   path(); b.strokeStyle = '#3d3f52'; b.lineWidth = T.W + 6; b.stroke();
-  path(); b.strokeStyle = '#45475a'; b.lineWidth = T.W; b.stroke();
+  path(); b.strokeStyle = '#454545'; b.lineWidth = T.W; b.stroke();
   // kerbs on corners
   T.pts.forEach((p, i) => { if (T.curv[i] < .22) return; const h = T.head[i], nx = -Math.sin(h), ny = Math.cos(h); [-1, 1].forEach(sd => { b.fillStyle = (Math.floor(i / 2) % 2) ? '#e0112b' : '#f5f5f5'; b.beginPath(); b.arc(p[0] + nx * sd * T.W / 2, p[1] + ny * sd * T.W / 2, 5.5, 0, 7); b.fill(); }); });
   // dashed centre line + start/finish + grid boxes
@@ -111,16 +111,16 @@ function f1Game(el, api) {
     ctx.restore(); }
     // HUD
     const pos = order().indexOf(me) + 1, lap = Math.max(1, Math.min(LAPS, me.lap + 1)), el2 = G.phase === 'done' && me.done ? me.done - G.penalty : G.clock;
-    ctx.fillStyle = 'rgba(17,17,27,.78)'; ctx.fillRect(8, 8, 150, 74); ctx.fillStyle = '#cdd6f4'; ctx.textAlign = 'left';
-    ctx.font = '800 22px Inter'; ctx.fillText(`P${pos}`, 16, 34); ctx.font = '600 11px JetBrains Mono'; ctx.fillStyle = '#a6adc8'; ctx.fillText(`/${G.cars.length}   LAP ${lap}/${LAPS}`, 56, 33);
-    ctx.fillText(`${fmt(el2)}${G.penalty ? '  +5s' : ''}`, 16, 52); ctx.fillStyle = me.offTrack ? '#f38ba8' : '#a6e3a1'; ctx.fillText(`${Math.round(me.v * 33)} km/h${me.offTrack ? '  OFF TRACK' : ''}`, 16, 70);
+    ctx.fillStyle = 'rgba(17,17,27,.78)'; ctx.fillRect(8, 8, 150, 74); ctx.fillStyle = '#eaeaea'; ctx.textAlign = 'left';
+    ctx.font = '800 22px Inter'; ctx.fillText(`P${pos}`, 16, 34); ctx.font = '600 11px JetBrains Mono'; ctx.fillStyle = '#b8b8b8'; ctx.fillText(`/${G.cars.length}   LAP ${lap}/${LAPS}`, 56, 33);
+    ctx.fillText(`${fmt(el2)}${G.penalty ? '  +5s' : ''}`, 16, 52); ctx.fillStyle = me.offTrack ? '#f06a5a' : '#57d98b'; ctx.fillText(`${Math.round(me.v * 33)} km/h${me.offTrack ? '  OFF TRACK' : ''}`, 16, 70);
     ctx.globalAlpha = .9; ctx.fillStyle = 'rgba(17,17,27,.6)'; ctx.fillRect(W - 134, 8, 126, 88); ctx.drawImage(mini, W - 132, 9); ctx.globalAlpha = 1;
     G.cars.forEach(c => { ctx.fillStyle = c.col; ctx.beginPath(); ctx.arc(W - 132 + c.x * .05, 9 + c.y * .05, c.player ? 4 : 3, 0, 7); ctx.fill(); });
     if (G.phase === 'lights' && r3d) { ctx.font = '600 12px JetBrains Mono'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('watch the gantry… go when all 5 lights go OUT (↑ / W = throttle)', W / 2, 30); }
     else if (G.phase === 'lights') { const lw = 34, gx = W / 2 - (lw * 5 + 32) / 2; ctx.fillStyle = 'rgba(17,17,27,.9)'; ctx.fillRect(gx - 8, 40, lw * 5 + 48, lw + 22);
       for (let i = 0; i < 5; i++) { ctx.fillStyle = i < G.lights ? '#ff1f3d' : '#3a1418'; ctx.beginPath(); ctx.arc(gx + 12 + i * (lw + 8) + lw / 2 - 8, 40 + 11 + lw / 2, lw / 2, 0, 7); ctx.fill(); }
-      ctx.font = '600 11px JetBrains Mono'; ctx.fillStyle = '#a6adc8'; ctx.textAlign = 'center'; ctx.fillText('wait for lights out… (↑ / W = throttle)', W / 2, 40 + lw + 40); }
-    if (G.msg && now() < G.msgUntil) { ctx.font = '800 18px Inter'; ctx.textAlign = 'center'; const w = ctx.measureText(G.msg).width + 30; ctx.fillStyle = 'rgba(17,17,27,.85)'; ctx.fillRect(W / 2 - w / 2, H - 120, w, 34); ctx.fillStyle = '#f9e2af'; ctx.fillText(G.msg, W / 2, H - 97); }
+      ctx.font = '600 11px JetBrains Mono'; ctx.fillStyle = '#b8b8b8'; ctx.textAlign = 'center'; ctx.fillText('wait for lights out… (↑ / W = throttle)', W / 2, 40 + lw + 40); }
+    if (G.msg && now() < G.msgUntil) { ctx.font = '800 18px Inter'; ctx.textAlign = 'center'; const w = ctx.measureText(G.msg).width + 30; ctx.fillStyle = 'rgba(17,17,27,.85)'; ctx.fillRect(W / 2 - w / 2, H - 120, w, 34); ctx.fillStyle = '#e8c468'; ctx.fillText(G.msg, W / 2, H - 97); }
   };
   // touch controls
   const pad = OS.h(`<div class="absolute bottom-2 inset-x-2 flex justify-between pointer-events-none select-none ${matchMedia('(pointer:coarse)').matches || OS.isMobile() ? '' : 'hidden'}">
@@ -173,11 +173,11 @@ function packetSnake(el, api) {
     if (h[0] < 0 || h[1] < 0 || h[0] >= cols() || h[1] >= rows() || S.some(s => s[0] === h[0] && s[1] === h[1]) || walls.some(w => w[0] === h[0] && w[1] === h[1])) { dead = true; const b = best('snake', score, false);
       api.overlay(`<div class="text-4xl">💥</div><div class="text-xl font-extrabold mt-1">Connection reset by peer</div><div class="font-mono text-[12px] mt-1 text-overlay">${score} packets delivered · best ${b.best}</div><div class="mt-4 flex gap-2 justify-center"><button data-again class="chip !bg-mauve !text-crust font-bold">↻ reconnect</button><button data-menu class="chip">← games</button></div>`, o => { o.querySelector('[data-again]').onclick = reset; o.querySelector('[data-menu]').onclick = api.menu; }); return; }
     S.unshift(h); if (h[0] === food[0] && h[1] === food[1]) { score++; speed = Math.min(16, speed + .4); food = free(); if (score % 4 === 0) walls.push(free()); } else S.pop(); };
-  const draw = () => { const { W, H } = st; ctx.fillStyle = '#11111b'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#181825'; for (let x = 0; x < cols(); x++) for (let y = 0; y < rows(); y++) if ((x + y) % 2) ctx.fillRect(x * C, y * C, C, C);
+  const draw = () => { const { W, H } = st; ctx.fillStyle = '#111111'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#181818'; for (let x = 0; x < cols(); x++) for (let y = 0; y < rows(); y++) if ((x + y) % 2) ctx.fillRect(x * C, y * C, C, C);
     ctx.font = `${C - 4}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('📦', food[0] * C + C / 2, food[1] * C + C / 2 + 1); walls.forEach(w => ctx.fillText('🧱', w[0] * C + C / 2, w[1] * C + C / 2 + 1));
-    S.forEach((s, i) => { ctx.fillStyle = i ? `hsl(${265 - i * 4},80%,${75 - Math.min(30, i)}%)` : '#a6e3a1'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(s[0] * C + 1, s[1] * C + 1, C - 2, C - 2, 6) : ctx.rect(s[0] * C + 1, s[1] * C + 1, C - 2, C - 2); ctx.fill(); });
-    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.font = '600 12px JetBrains Mono'; ctx.fillStyle = '#a6adc8'; ctx.fillText(`packets: ${score}  ·  firewalls: ${walls.length}  ·  arrows / swipe`, 8, H - 10); };
+    S.forEach((s, i) => { ctx.fillStyle = i ? `hsl(${265 - i * 4},80%,${75 - Math.min(30, i)}%)` : '#57d98b'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(s[0] * C + 1, s[1] * C + 1, C - 2, C - 2, 6) : ctx.rect(s[0] * C + 1, s[1] * C + 1, C - 2, C - 2); ctx.fill(); });
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.font = '600 12px JetBrains Mono'; ctx.fillStyle = '#b8b8b8'; ctx.fillText(`packets: ${score}  ·  firewalls: ${walls.length}  ·  arrows / swipe`, 8, H - 10); };
   // 3D view (three.js). Falls back to the 2D view if WebGL or the CDN is unavailable.
   let r3d = null; const camBtn = OS.h(`<button class="absolute top-[92px] left-2 chip !bg-crust/80 z-[5] hidden">🎥 <span>camera</span> <span class="text-overlay">(C)</span></button>`); el.appendChild(camBtn);
   const loading = OS.h(`<div class="absolute top-2 left-1/2 -translate-x-1/2 chip !bg-crust/80 z-[5]">loading 3D…</div>`); el.appendChild(loading);
@@ -207,13 +207,13 @@ function whack(el, api) {
 
 const GAMES = [
   { id: 'race', name: 'F1 Grand Prix', icon: '🏎️', color: '#e0112b', desc: '3 laps, 5 cars, real start lights, 3 camera angles. Racing in 3D at the Kathmandu International Circuit.', start: f1Game, hero: true },
-  { id: 'lights', name: 'Lights Out', icon: '🚦', color: '#f38ba8', desc: 'F1 reaction test. Beat 200 ms.', start: lightsOut },
-  { id: 'snake', name: 'Packet Snake', icon: '🐍', color: '#a6e3a1', desc: 'Deliver packets, dodge firewalls.', start: packetSnake },
-  { id: 'whack', name: 'Whack-a-Bug', icon: '🐛', color: '#f9e2af', desc: '30-second sprint. Don\'t whack the dog.', start: whack }
+  { id: 'lights', name: 'Lights Out', icon: '🚦', color: '#f06a5a', desc: 'F1 reaction test. Beat 200 ms.', start: lightsOut },
+  { id: 'snake', name: 'Packet Snake', icon: '🐍', color: '#57d98b', desc: 'Deliver packets, dodge firewalls.', start: packetSnake },
+  { id: 'whack', name: 'Whack-a-Bug', icon: '🐛', color: '#e8c468', desc: '30-second sprint. Don\'t whack the dog.', start: whack }
 ];
 OS.GAMES = GAMES;
 
-OS.app({ id: 'arcade', title: 'Arcade', icon: '🏎️', label: 'Arcade', sub: 'F1 + games', color: '#f38ba8', order: 40, w: 880, h: 580, bodyCls: 'bg-crust',
+OS.app({ id: 'arcade', title: 'Arcade', icon: '🏎️', label: 'Arcade', sub: 'F1 + games', color: '#f06a5a', order: 40, w: 880, h: 580, bodyCls: 'bg-crust',
   onArgs(win, a) { if (a.game) win._play(a.game); },
   render(b, win, args) {
     b.innerHTML = `<div class="h-full flex flex-col"><div class="flex items-center gap-2 px-3 py-1.5 border-b border-surface text-[12px]"><button data-menu class="chip">← games</button><span data-title class="font-mono text-overlay truncate">arcade</span></div>
@@ -222,7 +222,7 @@ OS.app({ id: 'arcade', title: 'Arcade', icon: '🏎️', label: 'Arcade', sub: '
     const api = { overlay: (html, mount) => { if (!html) { ov.classList.add('hidden'); return; } ov.innerHTML = `<div>${html}</div>`; ov.classList.remove('hidden'); mount && mount(ov); }, menu: () => menu(), play: id => play(id), expose: o => win._game = o };
     const clean = () => { stop && stop(); stop = null; stage.innerHTML = ''; api.overlay(null); win._game = null; };
     const menu = () => { clean(); title.textContent = '~/games'; const [hero, ...rest] = GAMES;
-      stage.innerHTML = `<div class="h-full overflow-auto p-4"><button data-g="${hero.id}" class="w-full text-left rounded-2xl p-5 relative overflow-hidden border border-red/40 hover:-translate-y-0.5 transition" style="background:linear-gradient(120deg,#e0112b33,#11111b 60%),repeating-linear-gradient(90deg,#fff1 0 20px,#0000 20px 40px)">
+      stage.innerHTML = `<div class="h-full overflow-auto p-4"><button data-g="${hero.id}" class="w-full text-left rounded-2xl p-5 relative overflow-hidden border border-red/40 hover:-translate-y-0.5 transition" style="background:linear-gradient(120deg,#e0112b33,#111111 60%),repeating-linear-gradient(90deg,#fff1 0 20px,#0000 20px 40px)">
           <div class="text-5xl">${hero.icon}</div><div class="text-2xl font-extrabold mt-2">${hero.name}</div><div class="text-[13px] text-sub mt-1 max-w-md">${hero.desc}</div><div class="mt-3 chip inline-block !bg-red !text-crust font-bold">▶ lights out</div>
           <div class="absolute right-4 top-4 font-mono text-[11px] text-overlay text-right">best race<br/><b class="text-text">${best('f1race').best ? fmt(best('f1race').best) : '—'}</b></div></button>
         <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">${rest.map(g => `<button data-g="${g.id}" class="text-left rounded-2xl p-4 bg-surface/50 hover:bg-surface border border-surface transition"><div class="text-3xl">${g.icon}</div><div class="font-bold mt-1">${g.name}</div><div class="text-[12px] text-overlay">${g.desc}</div></button>`).join('')}</div>

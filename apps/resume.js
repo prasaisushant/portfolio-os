@@ -1,14 +1,14 @@
 /* apps/resume.js — printable resume, generated from data.js. */
-OS.app({ id: 'resume', title: 'Resume.pdf — Document Viewer', icon: '📄', label: 'Resume', sub: 'Resume.pdf', color: '#89b4fa', order: 10, w: 740, h: 580,
+OS.app({ id: 'resume', title: 'Resume.pdf — Document Viewer', icon: '📄', label: 'Resume', sub: 'Resume.pdf', color: '#6cb6ff', order: 10, w: 740, h: 580,
   render(b) {
     const D = OS.D, P = D.profile, esc = OS.esc, cats = [...new Set(D.skills.map(s => s.cat))];
     b.innerHTML = `<div class="flex flex-col h-full"><div class="flex items-center gap-2 px-3 py-2 text-[12px] border-b border-surface">
         <span class="font-mono text-overlay truncate">Resume.pdf · generated from data.js</span>
         <a href="${P.resumePdf}" target="_blank" rel="noopener" class="ml-auto px-3 py-1 rounded-lg bg-mauve text-crust font-bold shrink-0">⬇ PDF</a>
         <button data-print class="px-3 py-1 rounded-lg bg-surface hidden sm:block">🖨 Print</button><button data-zoom class="px-2 py-1 rounded-lg bg-surface hidden sm:block">🔍</button></div>
-      <div class="flex-1 overflow-auto bg-[#45475a] p-3 md:p-6"><article data-paper class="paper max-w-[700px] mx-auto rounded shadow-2xl p-6 md:p-10 text-[13px] leading-relaxed origin-top transition-transform">
+      <div class="flex-1 overflow-auto bg-[#454545] p-3 md:p-6"><article data-paper class="paper max-w-[700px] mx-auto rounded shadow-2xl p-6 md:p-10 text-[13px] leading-relaxed origin-top transition-transform">
         <h1 class="text-3xl font-extrabold tracking-tight">${esc(P.name)}</h1>
-        <div class="font-semibold text-[#8839ef]">${esc(P.role)}</div>
+        <div class="font-semibold text-[#2563a6]">${esc(P.role)}</div>
         <div class="text-[12px] text-zinc-600 mt-1">${esc(P.location)} · <a class="underline" href="mailto:${P.email}">${P.email}</a>${P.socials.map(s => ` · <a class="underline" href="${s.url}" target="_blank" rel="noopener">${s.label}</a>`).join('')}</div>
         <h3>Summary</h3><p class="mt-2">${P.summary}</p>
         <h3>Experience</h3>${D.experience.map(e => `<div class="mt-3"><div class="flex justify-between gap-2 flex-wrap"><b>${esc(e.role)} · ${esc(e.company)}</b><span class="text-zinc-500 text-[12px]">${OS.fmtYM(e.start)} – ${OS.fmtYM(e.end)}</span></div><ul class="list-disc pl-5 mt-1 space-y-0.5">${e.points.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}

@@ -5,21 +5,21 @@
 const posterCache = {};
 const poster = p => { if (posterCache[p.id]) return posterCache[p.id];
   const c = document.createElement('canvas'); c.width = 1200; c.height = 750; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 1200, 750); gr.addColorStop(0, '#1e1e2e'); gr.addColorStop(1, '#11111b'); g.fillStyle = gr; g.fillRect(0, 0, 1200, 750);
-  g.strokeStyle = 'rgba(108,112,134,.15)'; for (let x = 0; x < 1200; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 750); g.stroke(); } for (let y = 0; y < 750; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(1200, y); g.stroke(); }
+  const gr = g.createLinearGradient(0, 0, 1200, 750); gr.addColorStop(0, '#1e1e1e'); gr.addColorStop(1, '#111111'); g.fillStyle = gr; g.fillRect(0, 0, 1200, 750);
+  g.strokeStyle = 'rgba(124,124,124,.15)'; for (let x = 0; x < 1200; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 750); g.stroke(); } for (let y = 0; y < 750; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(1200, y); g.stroke(); }
   g.fillStyle = p.color; g.globalAlpha = .18; g.beginPath(); g.arc(1050, 120, 260, 0, 7); g.fill(); g.globalAlpha = 1;
-  g.font = '110px serif'; g.fillText(p.icon, 70, 190); g.fillStyle = '#cdd6f4'; g.font = '800 64px Inter,sans-serif'; g.fillText(p.name, 70, 290);
+  g.font = '110px serif'; g.fillText(p.icon, 70, 190); g.fillStyle = '#eaeaea'; g.font = '800 64px Inter,sans-serif'; g.fillText(p.name, 70, 290);
   g.fillStyle = p.color; g.font = '600 28px JetBrains Mono,monospace'; g.fillText(`${p.kind}/${p.id} · ${p.status} · ${p.year}`, 72, 340);
   const n = p.arch.length, w = Math.min(190, 1060 / n - 30); p.arch.forEach(([l, ic], i) => { const x = 70 + i * (w + 30), y = 430;
-    g.fillStyle = 'rgba(49,50,68,.9)'; g.strokeStyle = p.color; g.lineWidth = 3; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, 150, 20) : g.rect(x, y, w, 150); g.fill(); g.stroke();
-    g.font = '52px serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(ic, x + w / 2, y + 72); g.font = '600 20px JetBrains Mono,monospace'; g.fillStyle = '#cdd6f4'; g.fillText(l.length > 14 ? l.slice(0, 13) + '…' : l, x + w / 2, y + 122); g.textAlign = 'left';
-    if (i < n - 1) { g.fillStyle = '#6c7086'; g.font = '36px sans-serif'; g.fillText('→', x + w + 2, y + 86); } });
-  g.fillStyle = '#6c7086'; g.font = '22px JetBrains Mono,monospace'; g.fillText('placeholder poster · add real screenshots in data.js → images', 70, 690);
+    g.fillStyle = 'rgba(48,48,48,.9)'; g.strokeStyle = p.color; g.lineWidth = 3; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, 150, 20) : g.rect(x, y, w, 150); g.fill(); g.stroke();
+    g.font = '52px serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(ic, x + w / 2, y + 72); g.font = '600 20px JetBrains Mono,monospace'; g.fillStyle = '#eaeaea'; g.fillText(l.length > 14 ? l.slice(0, 13) + '…' : l, x + w / 2, y + 122); g.textAlign = 'left';
+    if (i < n - 1) { g.fillStyle = '#7c7c7c'; g.font = '36px sans-serif'; g.fillText('→', x + w + 2, y + 86); } });
+  g.fillStyle = '#7c7c7c'; g.font = '22px JetBrains Mono,monospace'; g.fillText('placeholder poster · add real screenshots in data.js → images', 70, 690);
   return posterCache[p.id] = c.toDataURL('image/png'); };
 const photosOf = p => (p.images && p.images.length) ? p.images.map(i => typeof i === 'string' ? { src: i, caption: '' } : i) : [{ src: poster(p), caption: `${p.name}: ${p.summary}`, placeholder: true }];
 OS.photosOf = photosOf;
 
-OS.app({ id: 'photos', title: 'Photos', icon: '🖼️', label: 'Photos', sub: 'project gallery', color: '#f5c2e7', order: 65, w: 860, h: 560, bodyCls: 'bg-crust',
+OS.app({ id: 'photos', title: 'Photos', icon: '🖼️', label: 'Photos', sub: 'project gallery', color: '#e2a7c9', order: 65, w: 860, h: 560, bodyCls: 'bg-crust',
   onArgs(win, a) { win._go && win._go(a); },
   render(b, win, args) {
     const D = OS.D, esc = OS.esc;

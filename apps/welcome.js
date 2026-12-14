@@ -1,5 +1,5 @@
 /* apps/welcome.js — the first window visitors see. Content comes from data.js → profile. */
-OS.app({ id: 'welcome', title: 'welcome.md', icon: '👋', label: 'About', sub: 'welcome.md', color: '#cba6f7', order: 90, w: 600, h: 540, dock: true,
+OS.app({ id: 'welcome', title: 'welcome.md', icon: '👋', label: 'About', sub: 'welcome.md', color: '#3daee9', order: 90, w: 600, h: 540, dock: true,
   render(b) {
     const P = OS.D.profile, doors = [['resume', '📄', 'Resume', 'the facts, fast', 'blue'], ['arcade', '🏎️', 'Arcade', 'F1 race + more games', 'red'], ['terminal', '⌨️', 'Terminal', 'for the curious', 'mauve']];
     b.innerHTML = `<div class="p-6 md:p-8">

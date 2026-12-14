@@ -76,12 +76,12 @@
   const matrix = () => { const cv = OS.h('<canvas class="fixed inset-0 z-[140] cursor-pointer" title="click to exit"></canvas>'); document.body.appendChild(cv);
     const g = cv.getContext('2d'), W = cv.width = innerWidth, H = cv.height = innerHeight, cols = Math.floor(W / 14), y = Array(cols).fill(0).map(() => Math.random() * -50); let run = true;
     const chars = 'アカサタナハマヤラワ0123456789KUBI$#{}<>/'; const t0 = performance.now();
-    (function draw(t) { if (!run) return; g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 0, W, H); g.fillStyle = '#a6e3a1'; g.font = '14px JetBrains Mono, monospace';
+    (function draw(t) { if (!run) return; g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 0, W, H); g.fillStyle = '#57d98b'; g.font = '14px JetBrains Mono, monospace';
       y.forEach((v, i) => { g.fillText(chars[Math.floor(Math.random() * chars.length)], i * 14, v * 14); y[i] = v * 14 > H && Math.random() > .975 ? 0 : v + 1; });
       if (t - t0 > 7000) return stop(); requestAnimationFrame(draw); })(t0);
     const stop = () => { run = false; cv.remove(); OS.say('Wake up, visitor… the Matrix has you. (it is just YAML all the way down)'); }; cv.onclick = stop; };
   const roll = () => document.body.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 1600, easing: 'ease-in-out' });
-  const shutdown = () => { const o = OS.h(`<div class="fixed inset-0 z-[150] bg-black text-[#cdd6f4] font-mono text-[13px] p-6 cursor-pointer"><pre class="whitespace-pre-wrap">[  OK  ] Stopped kubi.service (he did not want to).\n[  OK  ] Stopped f1-highlights.service.\n[  OK  ] Unmounted /home/visitor.\n[  OK  ] Reached target Power-Off.\n\nSystem halted. It is now safe to close this tab.\n\n<span class="text-[#6c7086]">(or click anywhere to boot again)</span></pre></div>`);
+  const shutdown = () => { const o = OS.h(`<div class="fixed inset-0 z-[150] bg-black text-[#eaeaea] font-mono text-[13px] p-6 cursor-pointer"><pre class="whitespace-pre-wrap">[  OK  ] Stopped kubi.service (he did not want to).\n[  OK  ] Stopped f1-highlights.service.\n[  OK  ] Unmounted /home/visitor.\n[  OK  ] Reached target Power-Off.\n\nSystem halted. It is now safe to close this tab.\n\n<span class="text-[#7c7c7c]">(or click anywhere to boot again)</span></pre></div>`);
     document.body.appendChild(o); o.onclick = () => { o.remove(); OS.notify('systemd', 'Booted in 0.42s. Kubi is back on patrol.', '🐕'); }; };
 
   /* ---------- terminal eggs ---------- */
