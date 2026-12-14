@@ -112,6 +112,7 @@ window.PORTFOLIO = {
      sites open as a live preview in the Browser app; add embed: false to show an "Open site" card instead */
   websites: [
     { name: 'sushantprasai.com.np', url: 'https://www.sushantprasai.com.np', icon: '🖥️', desc: 'Current portfolio: the workspace engine.' },
+    { name: 'v2.sushantprasai.com.np', url: 'https://v2.sushantprasai.com.np', icon: '🐧', desc: 'Current portfolio: the workspace engine.' },
     { name: 'Squeeze', url: 'https://squeeze.sushantprasai.com.np', icon: '🗜️', desc: 'In-browser image compressor. Nothing gets uploaded.' },
     { name: 'v1', url: 'https://v1.sushantprasai.com.np', icon: '🕰️', desc: 'Portfolio v1. Where it all started.' },
     { name: 'under', url: 'https://under.sushantprasai.com.np', icon: '🚧', desc: 'Under construction. Something is cooking.' },
