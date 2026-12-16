@@ -298,7 +298,7 @@ const F1_TRACKS = [
 const F1_STEP = 12, F1_W = 110;
 /* Sim constants are in game units (1 u = 1/6 m) and frames (60/s), so displayed km/h = v*36.
    The numbers are tuned to real F1 ballpark: ~350 km/h top speed, ~2.6 s 0-100, ~5g braking. */
-const F1_PHYS = { VMAX: 9.7, ACCEL: .024, BOOST: .010, BRAKE: .086, GRIP: .022, DF: 2.2, DRAG: .00011, ROLL: .0006, WB: 19, STEER: .54 };
+const F1_PHYS = { VMAX: 9.7, ACCEL: .024, BOOST: .010, BRAKE: .086, GRIP: .026, DF: 2.2, DRAG: .00011, ROLL: .0006, WB: 19, STEER: .54 };
 const F1_TYRES = {
   soft:   { name: 'SOFT',   grip: 1.07, wear: 1.6, heat: 1.25, col: '#e0112b' },
   medium: { name: 'MEDIUM', grip: 1.00, wear: 1.0, heat: 1.0,  col: '#e8c468' },
@@ -336,7 +336,88 @@ function findDrs(pts, head) {
   zones.sort((a, b) => a[0] - b[0]);
   return zones.length ? zones : [[0.02, 0.16]];
 }
+/* resample a closed polyline to even F1_STEP spacing; the closing gap is spread over the whole lap
+   (it used to be left as one short/long segment at the start line, which showed as a seam) */
+function resampleLoop(raw) {
+  let total = 0; for (let i = 0; i < raw.length; i++) { const a = raw[i], b = raw[(i + 1) % raw.length]; total += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+  const n = Math.max(8, Math.round(total / F1_STEP)), step = total / n, pts = [raw[0]];
+  let acc = 0;
+  for (let i = 1; i <= raw.length && pts.length < n; i++) {
+    const a = raw[i - 1], c2 = raw[i % raw.length], d = Math.hypot(c2[0] - a[0], c2[1] - a[1]);
+    if (d < 1e-6) continue;
+    acc += d;
+    while (acc >= step && pts.length < n) { acc -= step; const k = 1 - acc / d; pts.push([a[0] + (c2[0] - a[0]) * k, a[1] + (c2[1] - a[1]) * k]); }
+  }
+  return pts;
+}
+/* Hairpins tighter than the track is wide made the inside edge fold over itself: asphalt, kerbs,
+   gravel and barriers rendered inside-out, and the inner barrier crossed the racing surface.
+   Open those corners up to at least F1_RMIN (centre-line radius) with local smoothing only;
+   the inner gravel/barrier are then pulled in to fit the corner (see trackWalls / innerLimit). */
+const F1_RMIN = 72;
+function easeHairpins(pts) {
+  const rad3 = (P, i) => {
+    const N = P.length, a = P[(i - 3 + N) % N], b = P[i], d = P[(i + 3) % N];
+    const cr = Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]));
+    return cr < 1e-9 ? 1e9 : Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(d[0] - b[0], d[1] - b[1]) * Math.hypot(d[0] - a[0], d[1] - a[1]) / (2 * cr);
+  };
+  // blend a Gaussian-blurred copy of the line into each too-tight corner, widening the blur until it fits
+  for (let pass = 0; pass < 10; pass++) {
+    const N = pts.length, tight = [];
+    for (let i = 0; i < N; i++) if (rad3(pts, i) < F1_RMIN) tight.push(i);
+    if (!tight.length) break;
+    const sig = 2.5 + pass * 1.2, R = Math.ceil(sig * 2.5), RAMP = R + 12, w = new Float32Array(N);
+    tight.forEach(i => { for (let k = -RAMP; k <= RAMP; k++) { const j = (i + k + N) % N, v = Math.abs(k) <= 4 ? 1 : Math.max(0, 1 - (Math.abs(k) - 4) / (RAMP - 4)); if (v > w[j]) w[j] = v; } });
+    const ker = []; let ks = 0; for (let k = -R; k <= R; k++) { const v = Math.exp(-(k * k) / (2 * sig * sig)); ker.push(v); ks += v; }
+    pts = pts.map((p, i) => {
+      if (!w[i]) return p;
+      let x = 0, y = 0; for (let k = -R; k <= R; k++) { const q = pts[(i + k + N) % N], v = ker[k + R]; x += q[0] * v; y += q[1] * v; }
+      const t = w[i] * w[i] * (3 - 2 * w[i]);
+      return [p[0] + t * (x / ks - p[0]), p[1] + t * (y / ks - p[1])];
+    });
+    pts = resampleLoop(pts);
+  }
+  return pts;
+}
+/* Barrier offset per point and side ([right(-n), left(+n)]). Where two parts of the circuit run close
+   together, each side's barrier used to sit inside the other part's tarmac (a ghost wall you could
+   see but drive through). Now they share one wall halfway between them. */
+function trackWalls(pts, W) {
+  const N = pts.length, DEF = W / 2 + 50, MIN = W / 2 + 10, CELL = 128, grid = new Map(), R2 = (DEF * 2 + 10) ** 2;
+  const key = (gx, gy) => gx * 65536 + gy;
+  pts.forEach((p, i) => { const k = key(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL)); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(i); });
+  const wall = pts.map(() => [DEF, DEF]), reach = Math.ceil((DEF * 2 + 10) / CELL);
+  for (let i = 0; i < N; i++) {
+    const p = pts[i], q = pts[(i + 1) % N], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / L, ny = (q[0] - p[0]) / L;
+    const gx = Math.floor(p[0] / CELL), gy = Math.floor(p[1] / CELL);
+    for (let dx = -reach; dx <= reach; dx++) for (let dy = -reach; dy <= reach; dy++) {
+      const cell = grid.get(key(gx + dx, gy + dy)); if (!cell) continue;
+      for (let m = 0; m < cell.length; m++) {
+        const j = cell[m], di = Math.abs(i - j); if (di < 40 || N - di < 40) continue;
+        const vx = pts[j][0] - p[0], vy = pts[j][1] - p[1], d2 = vx * vx + vy * vy; if (d2 > R2) continue;
+        const side = vx * nx + vy * ny; if (side * side < d2 * .25) continue; // only parts beside us, not ahead/behind
+        const s = side > 0 ? 1 : 0, w = Math.max(MIN, Math.abs(side) / 2 - 1.5); if (w < wall[i][s]) wall[i][s] = w;
+      }
+    }
+  }
+  // inside of a tight corner: keep the barrier short of the centre of the turn so it does not cross itself
+  for (let i = 0; i < N; i++) {
+    const a = pts[(i - 4 + N) % N], b = pts[i], c = pts[(i + 4) % N];
+    const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(cr) < 1e-6) continue;
+    const R = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(c[0] - b[0], c[1] - b[1]) * Math.hypot(c[0] - a[0], c[1] - a[1]) / (2 * Math.abs(cr));
+    const s = cr > 0 ? 1 : 0; // left turn => the inside is the +normal side
+    wall[i][s] = Math.min(wall[i][s], Math.max(W / 2 + 12, R * .9));
+  }
+  // ease in/out of shared sections so the barrier does not kink
+  for (let s = 0; s < 2; s++) {
+    const src = wall.map(w => w[s]);
+    for (let i = 0; i < N; i++) { let m = src[i]; for (let k = -14; k <= 14; k++) { const v = src[(i + k + N) % N] + Math.abs(k) * 2.2; if (v < m) m = v; } wall[i][s] = m; }
+  }
+  return wall;
+}
+const _trackCache = new Map();
 function buildTrack(id) {
+  if (_trackCache.has(id)) return _trackCache.get(id);
   const def = F1_TRACKS.find(t => t.id === id) || F1_TRACKS[0];
   const A = def.pts, n = A.length, raw = [], SUB = 6;
   for (let i = 0; i < n; i++) {
@@ -349,19 +430,16 @@ function buildTrack(id) {
       ]);
     }
   }
-  let pts = [raw[0]], acc = 0;
-  for (let i = 1; i <= raw.length; i++) {
-    const a = raw[i - 1], c2 = raw[i % raw.length], d = Math.hypot(c2[0] - a[0], c2[1] - a[1]);
-    if (d < 1e-6) continue;
-    acc += d;
-    while (acc >= F1_STEP) { acc -= F1_STEP; const k = 1 - acc / d; pts.push([a[0] + (c2[0] - a[0]) * k, a[1] + (c2[1] - a[1]) * k]); }
-  }
-  while (pts.length > 3 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < F1_STEP) pts.pop();
+  let pts = easeHairpins(resampleLoop(raw));
   const N = pts.length;
   const head = pts.map((p, i) => Math.atan2(pts[(i + 1) % N][1] - p[1], pts[(i + 1) % N][0] - p[0]));
   const WIN = Math.max(2, Math.round(190 / F1_STEP));
   const curv = pts.map((_, i) => Math.abs(_ang(head[(i + WIN) % N], head[(i - WIN + N) % N])));
   const rad = curv.map(c2 => c2 > 1e-4 ? (2 * WIN * F1_STEP) / c2 : 1e6);
+  // the AI brakes for the tightest local radius (the wide window above under-reads short corners;
+  // the old slip penalty used to hide that by bleeding speed off in every turn)
+  const RW = 5, radL = pts.map((_, i) => { const d = Math.abs(_ang(head[(i + RW) % N], head[(i - RW + N) % N])); return d > 1e-4 ? (2 * RW * F1_STEP) / d : 1e6; });
+  const radAI = rad.map((r, i) => { let m = r; for (let k = -3; k <= 3; k++) m = Math.min(m, radL[(i + k + N) % N]); return m; });
   let length = 0; for (let i = 0; i < N; i++) { const a = pts[i], c2 = pts[(i + 1) % N]; length += Math.hypot(c2[0] - a[0], c2[1] - a[1]); }
   // racing line: outside on entry, apex on the inside, smooth and bounded to the track
   const sc = pts.map((_, i) => _ang(head[(i + WIN) % N], head[(i - WIN + N) % N]));
@@ -369,7 +447,8 @@ function buildTrack(id) {
   const line = norm.map((_, i) => { let v2 = 0, w2 = 0; for (let k = -34; k <= 34; k++) { const ww = 1 - Math.abs(k) / 35; v2 += norm[(i + k + N) % N] * ww; w2 += ww; } return (v2 / w2) * (F1_W / 2 - 30); });
   const worldW = def.world[0], worldH = def.world[1];
   const sx = 118 / worldW, sy = 78 / worldH;
-  return { id: def.id, name: def.name, short: def.short || def.name, tag: def.tag || '', desc: def.desc, pts, head, curv, rad, line, N, W: F1_W, step: F1_STEP, length, map: { sx, sy }, worldW, worldH, drs: findDrs(pts, head), theme: def.theme || {} };
+  const T = { id: def.id, name: def.name, short: def.short || def.name, tag: def.tag || '', desc: def.desc, pts, head, curv, rad, radAI, line, N, get wall() { return this._wall || (this._wall = trackWalls(pts, F1_W)); }, W: F1_W, step: F1_STEP, length, map: { sx, sy }, worldW, worldH, drs: findDrs(pts, head), theme: def.theme || {} };
+  _trackCache.set(id, T); return T;
 }
 F1_TRACKS.forEach(t => t.km = (buildTrack(t.id).length / 6000).toFixed(1) + ' km'); // 6 game units = 1 m
 OS.F1_TRACKS = F1_TRACKS.map(t => ({ id: t.id, name: t.name, short: t.short, icon: t.icon, tag: t.tag, km: t.km, desc: t.desc }));
@@ -519,19 +598,19 @@ function f1Game(el, api, tid) {
           const tyreG = (.84 + .16 * c.tyre) * comp.grip;
           const aLatAt = vv => F1_PHYS.GRIP * (1 + F1_PHYS.DF * Math.min(1.1, (vv / F1_PHYS.VMAX) ** 2)) * tyreG;
           let target = F1_PHYS.VMAX * (.86 + .14 * (c.skill || .94));
-          const look = Math.round((50 + c.v * 38) / T.step);
-          for (let k = 2; k <= look; k++) {
-            const R = T.rad[(ni + k) % T.N];
+          const look = Math.round((60 + c.v * c.v / (2 * F1_PHYS.BRAKE * .62)) / T.step); // far enough to stop from this speed
+          for (let k = 0; k <= look; k++) {
+            const R = T.radAI[(ni + k) % T.N];
             let vs = F1_PHYS.VMAX;
             for (let it = 0; it < 2; it++) vs = Math.min(F1_PHYS.VMAX, Math.sqrt(aLatAt(vs) * R * .82));
-            const allowed = Math.sqrt(vs * vs + 2 * F1_PHYS.BRAKE * .62 * k * T.step);
+            const allowed = Math.sqrt(vs * vs + 2 * F1_PHYS.BRAKE * .62 * Math.max(0, k - 1) * T.step);
             if (allowed < target) target = allowed;
           }
           target *= .97;
           if (ah.target && ah.gap < 40 + c.v * 4 && ah.target.v < c.v + .2) target = Math.min(target, ah.target.v * .94);
           if (offTrack) { target = Math.min(target, 2.2); }
           else if (dist > T.W / 2 - 12) target = Math.min(target, 3.4);
-          const ld = Math.max(55, Math.min(440, c.v * 46));
+          const ld = Math.max(42, Math.min(440, c.v * 46, T.radAI[ni] * .75)); // shorter look-ahead in tight turns so the AI does not cut across the inside
           const ka = (ni + Math.max(3, Math.round(ld / T.step))) % T.N, tp = T.pts[ka], hh = T.head[ka];
           let off = (T.line[ka] || 0) * .45 + c.off;
           if (dist > T.W / 2 - 14) off *= .25;
@@ -543,7 +622,7 @@ function f1Game(el, api, tid) {
           const aLatAI = F1_PHYS.GRIP * (1 + F1_PHYS.DF * Math.min(1.1, (c.v / F1_PHYS.VMAX) ** 2)) * tyreG;
           const si = Math.max(-1, Math.min(1, Math.atan(F1_PHYS.WB * desiredCurv) / Math.max(.02, maxSteerAngle(c.v, aLatAI))));
           c.steerIn += (si - c.steerIn) * Math.min(1, .55 * dt);
-          thr = c.v < target ? 1 : 0; br = c.v > target + .3 ? 1 : 0;
+          thr = c.v < target ? 1 : 0; br = c.v > target + .12 ? 1 : 0;
           if (c.boostT > 0) c.boostT -= dt;
           else if (c.ers > .25 && T.curv[ni] < .04 && !offTrack && Math.random() < .006) c.boostT = 90 + Math.random() * 90;
           wantBoost = c.boostT > 0 && thr ? 1 : 0;
@@ -554,7 +633,7 @@ function f1Game(el, api, tid) {
         c.steerIn *= Math.pow(.9, dt);
         if (c.done || G.phase === 'done') { br = .2; c.braking = true; }
       }
-      c.throttle = thr; c.braking = br > 0; c.boost = wantBoost;
+      c.throttle = thr; c.braking = br > 0; c.boost = wantBoost; c.steer = c.steerIn; // c.steer drives the 3D front wheels
       if (c.boost) c.ers = Math.max(0, c.ers - dt * .0022);
       else c.ers = Math.min(1, c.ers + dt * (c.braking ? .004 : .00045));
       c.drs = c.player ? (G.drsAvailable && c.recover <= 0) : (inDrs(c.idx) && ah.gap < 110);
@@ -569,17 +648,21 @@ function f1Game(el, api, tid) {
       const omegaD = c.v * Math.tan(steerAng) / F1_PHYS.WB;
       const omegaGrip = aLat / Math.max(Math.abs(c.v), .8);
       const slideBoost = (!c.awd && !c.tcs && c.throttle > .35 && !c.braking) ? (.10 + .55 * (1 - c.tyre)) * c.throttle * Math.max(0, 1 - c.v / (F1_PHYS.VMAX * .85)) : 0;
-      const omegaCap = omegaGrip * (1.28 + slideBoost);
+      // cap yaw at the grip limit (plus a little bite) so steady cornering does not build slip;
+      // only throttle oversteer without TCS can rotate the car faster than the tyres can follow
+      const omegaCap = omegaGrip * (1.06 + slideBoost);
       const omegaT = (Math.max(-omegaCap, Math.min(omegaCap, omegaD)) * Math.min(1, Math.abs(c.v) / 1.1)) + c.spin;
       c.omega += (omegaT - c.omega) * Math.min(1, .30 * dt);
       c.a += c.omega * dt;
       c.spin *= Math.pow(.88, dt); if (Math.abs(c.spin) < .01) c.spin = 0;
       /* velocity heading follows the car at the grip-limited rate => slip angle when overdriven */
       const spinAssist = Math.abs(c.slip) > .5 ? 2.4 : 1;
-      const align = omegaGrip * (1.03 + .35 * (1 - c.tyre)) * spinAssist * dt;
+      const align = omegaGrip * (1.12 + .35 * (1 - c.tyre)) * spinAssist * dt;
       c.va += Math.max(-align, Math.min(align, _ang(c.a, c.va)));
       c.slip = _ang(c.a, c.va);
-      c.v -= Math.abs(c.slip) * c.v * 1.35 * dt;
+      /* speed lost to cornering: sliding scrub is bounded by tyre grip (it was a % of speed per frame,
+         which stopped the car dead within a second of steering at 300 km/h), plus mild induced tyre drag */
+      c.v -= Math.sign(c.v) * (Math.min(.6, Math.abs(c.slip)) * aLat * 1.5 + Math.abs(c.omega * c.v) * .05) * dt;
       /* --- longitudinal: power curve, traction circle, braking, drag --- */
       const power = F1_PHYS.ACCEL * (1 - Math.pow(Math.max(0, c.v) / F1_PHYS.VMAX, 2.2)) * (1 - .28 * c.dmg) * (.965 + .035 * c.fuel);
       const traction = aLat * (c.awd ? 2.6 : 2.0);
@@ -604,7 +687,7 @@ function f1Game(el, api, tid) {
       const draft = ah.target && ah.gap < 130;
       const dragK = F1_PHYS.DRAG * (c.drs ? .74 : 1) * (draft ? .8 : 1);
       c.v -= (dragK * c.v * Math.abs(c.v) + F1_PHYS.ROLL * Math.sign(c.v || 1)) * dt;
-      if (offTrack) c.v -= .02 * c.v * dt;
+      if (offTrack) c.v -= .007 * c.v * dt; // grass/gravel drag: slows hard but no instant stop
       c.v = Math.max(-1.6, Math.min(F1_PHYS.VMAX * 1.08, c.v));
       /* --- fuel, tyre wear + temperature --- */
       c.fuel = Math.max(0, c.fuel - dt * (.000002 + .000009 * c.throttle));
@@ -624,9 +707,8 @@ function f1Game(el, api, tid) {
       /* --- move + armco barriers --- */
       c.vx = Math.cos(c.va) * c.v; c.vy = Math.sin(c.va) * c.v;
       c.x += c.vx * dt; c.y += c.vy * dt;
-      const offNow = (c.x - pN[0]) * nx + (c.y - pN[1]) * ny, wall = T.W / 2 + 50;
+      const offNow = (c.x - pN[0]) * nx + (c.y - pN[1]) * ny, sg = Math.sign(offNow) || 1, wall = T.wall[ni][sg > 0 ? 1 : 0];
       if (Math.abs(offNow) > wall) {
-        const sg = Math.sign(offNow);
         c.x = pN[0] + nx * sg * (wall - 1.2); c.y = pN[1] + ny * sg * (wall - 1.2);
         const vn = c.vx * nx * sg + c.vy * ny * sg;
         if (vn > 0) {
@@ -893,13 +975,6 @@ function packetSnake(el, api) {
     ctx.font = `${C - 4}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('📦', food[0] * C + C / 2, food[1] * C + C / 2 + 1); walls.forEach(w => ctx.fillText('🧱', w[0] * C + C / 2, w[1] * C + C / 2 + 1));
     S.forEach((s, i) => { ctx.fillStyle = i ? `hsl(${265 - i * 4},80%,${75 - Math.min(30, i)}%)` : '#57d98b'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(s[0] * C + 1, s[1] * C + 1, C - 2, C - 2, 6) : ctx.rect(s[0] * C + 1, s[1] * C + 1, C - 2, C - 2); ctx.fill(); });
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.font = '600 12px JetBrains Mono'; ctx.fillStyle = '#b8b8b8'; ctx.fillText(`packets: ${score}  ·  firewalls: ${walls.length}  ·  arrows / swipe`, 8, H - 10); };
-  // 3D view (three.js). Falls back to the 2D view if WebGL or the CDN is unavailable.
-  let r3d = null; const camBtn = OS.h(`<button class="absolute top-[92px] left-2 chip !bg-crust/80 z-[5] hidden">🎥 <span>camera</span> <span class="text-overlay">(C)</span></button>`); el.appendChild(camBtn);
-  const loading = OS.h(`<div class="absolute top-2 left-1/2 -translate-x-1/2 chip !bg-crust/80 z-[5]">loading 3D…</div>`); el.appendChild(loading);
-  const cycle = () => { if (r3d) camBtn.children[0].textContent = r3d.cycleCam(); };
-  camBtn.onclick = cycle; const ck = e => { if (e.key.toLowerCase() === 'c' && OS.isActive('arcade')) cycle(); }; addEventListener('keydown', ck);
-  if (OS.F1_3D && OS.three) OS.three().then(THREE => { if (!alive) return; try { r3d = OS.F1_3D(THREE, T, el); cv.style.pointerEvents = 'none'; camBtn.classList.remove('hidden'); camBtn.children[0].textContent = r3d.camName(); } catch (e) { console.warn('3D unavailable, using 2D', e); } loading.remove(); }).catch(() => loading.remove());
-  else loading.remove();
   reset(); let alive = true, last = now();
   (function loop() { if (!alive) return; const t = now(); acc += (t - last) / 1000; last = t; if (acc > 1 / speed) { acc = 0; tick(); } draw(); requestAnimationFrame(loop); })();
   return () => { alive = false; ro.disconnect(); removeEventListener('keydown', kd); };
