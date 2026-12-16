@@ -999,7 +999,9 @@ const GAMES = [
   { id: 'race', name: 'F1 Grand Prix', icon: '🏎️', color: '#e0112b', desc: 'Four circuits, 5 cars, DRS zones, ERS boost, tyre wear and 5 cameras. Pick a track and race.', start: f1Game, hero: true },
   { id: 'lights', name: 'Lights Out', icon: '🚦', color: '#f06a5a', desc: 'F1 reaction test. Beat 200 ms.', start: lightsOut },
   { id: 'snake', name: 'Packet Snake', icon: '🐍', color: '#57d98b', desc: 'Deliver packets, dodge firewalls.', start: packetSnake },
-  { id: 'whack', name: 'Whack-a-Bug', icon: '🐛', color: '#e8c468', desc: '30-second sprint. Don\'t whack the dog.', start: whack }
+  { id: 'whack', name: 'Whack-a-Bug', icon: '🐛', color: '#e8c468', desc: '30-second sprint. Don\'t whack the dog.', start: whack },
+  // SIGKILL lives in apps/sigkill.js and only downloads its engine the first time it's played
+  { id: 'sigkill', name: 'SIGKILL', icon: '👹', color: '#c0392b', desc: 'Retro corridor shooter. Daemons, keycards, five weapons, secrets.', start: (el, api) => { if (!window.RetroShooter) { el.textContent = 'SIGKILL failed to load.'; return null; } const g = RetroShooter.start({ container: el, isActive: () => OS.isActive('arcade'), onExit: api.menu }); return () => g.stop(); } }
 ];
 OS.GAMES = GAMES;
 
