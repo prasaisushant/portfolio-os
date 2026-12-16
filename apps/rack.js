@@ -49,8 +49,9 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
       const racks = [], ledMats = [], hits = [];
       const metal = new THREE.MeshStandardMaterial({ color: 0x1d1d1d, metalness: .6, roughness: .45 }), dark = new THREE.MeshStandardMaterial({ color: 0x0e0e0e, metalness: .3, roughness: .7 });
       items.forEach((it, i) => {
+        // first row of LEARN.racks stands at the front (+z, the side the camera faces); later rows go behind it
         const r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols);
-        const g = new THREE.Group(); g.position.set((c - (inRow - 1) / 2) * SX, 0, (r - (rows - 1) / 2) * SZ); scene.add(g);
+        const g = new THREE.Group(); g.position.set((c - (inRow - 1) / 2) * SX, 0, ((rows - 1) / 2 - r) * SZ); scene.add(g);
         const col = new THREE.Color(it.col);
         [[3, 210, 84, -30.5, 105, 0], [3, 210, 84, 30.5, 105, 0], [64, 210, 3, 0, 105, -40.5], [64, 6, 84, 0, 207, 0], [64, 10, 84, 0, 5, 0]].forEach(([a, b, c2, x, y, z]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, c2), metal); m.position.set(x, y, z); g.add(m); }); // open-front frame
         const glow = new THREE.Mesh(new THREE.PlaneGeometry(110, 130), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .16, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = 1; g.add(glow);
@@ -105,8 +106,12 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
       const unit = (g, y, h, face, col) => { const u = new THREE.Mesh(new THREE.BoxGeometry(56, h, 74), [metal, metal, metal, metal, new THREE.MeshBasicMaterial({ map: face }), metal]); u.position.set(0, y, 2); g.add(u); return u; };
       // network rack (left of the hall)
       const NX = -W2 - 175, NZ = 0, net = frameRack(NX, NZ, '🌐 Network', '#89dceb');
-      [['patch', 190, 'ports', '#3daee9', 'PATCH-PANEL-A'], ['router', 160, 'rtr', '#e8c468', 'EDGE-RTR-01'], ['firewall', 130, 'fw', '#f06a5a', 'FW-CLUSTER-01'], ['lb', 100, 'lb', '#6cb6ff', 'LB-01 (L4/L7)'], ['core', 68, 'sfp', '#3fc9c9', 'SPINE-01 100G']].forEach(([id, y, kind, col, title]) => {
+      [['patch', 190, 'ports', '#3daee9', 'PATCH-PANEL-A'], ['router', 160, 'rtr', '#e8c468', 'EDGE-RTR-01'], ['firewall', 130, 'fw', '#f06a5a', 'FW-CLUSTER-01'], ['core', 100, 'sfp', '#3fc9c9', 'SPINE-01 100G']].forEach(([id, y, kind, col, title]) => {
         unit(net, y, 22, faceTex(kind, col, title), col); addDev(id, net, new THREE.Vector3(NX, y, NZ + 40), [70, 26, 30], col); });
+      // load balancer pair: its own short rack between the firewall and the web servers, so traffic visibly goes firewall → LB → web
+      const LBX = NX + 110, LBZ = 70, lbG = frameRack(LBX, LBZ, '', '#6cb6ff'); lbG.scale.set(.8, .6, .8);
+      [['LB-01 (L4/L7) ACTIVE', 110], ['LB-02 (L4/L7) STANDBY', 70]].forEach(([title, y]) => unit(lbG, y, 26, faceTex('lb', '#6cb6ff', title), '#6cb6ff'));
+      addDev('lb', lbG, new THREE.Vector3(LBX, 54, LBZ + 34), [60, 130, 80], '#6cb6ff');
       // storage array + UPS (right of the hall)
       const SXp = W2 + 175, stor = frameRack(SXp, -70, '', '#e8c468');
       for (let k = 0; k < 8; k++) unit(stor, 28 + k * 22, 20, faceTex('disk', '#e8c468', ''), '#e8c468');
@@ -158,7 +163,10 @@ OS.app({ id: 'rack', title: 'Server Room — 3D', icon: '🗄️', label: 'Serve
       addCable('cat6', [[IX - 30, 40, -35], [IX - 30, 20, DZ + 60], [IX - 90, 20, DZ + 20]], 1.6);       // ISP → its DNS resolver
       addCable('sm', [[GX, 118, 50], [GX, 60, 180], [GX, 60, 240]], 2);                                    // backbone → CDN PoP
       [cableSets.sm[1], cableSets.sm[2], cableSets.sm[0]].forEach(({ cv }) => { for (let q = 0; q < 2; q++) { const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0xe8c468 })); scene.add(m); packets.push({ m, c: cv, t: Math.random(), sp: .25 + Math.random() * .2 }); } });
-      [[190, 160], [160, 130], [130, 100], [100, 68]].forEach(([a, b2]) => addCable('cat6', [[NX + 22, a, NZ + 41], [NX + 40, (a + b2) / 2, NZ + 58], [NX + 22, b2, NZ + 41]], 1.4));
+      [[190, 160], [160, 130]].forEach(([a, b2]) => addCable('cat6', [[NX + 22, a, NZ + 41], [NX + 40, (a + b2) / 2, NZ + 58], [NX + 22, b2, NZ + 41]], 1.4));
+      // firewall → load balancer → spine, with request packets flowing along them
+      [addCable('cat6', [[NX + 26, 130, NZ + 41], [NX + 60, 120, NZ + 70], [LBX - 40, 72, LBZ + 30], [LBX - 18, 66, LBZ + 30]], 1.6),
+       addCable('cat6', [[LBX - 18, 42, LBZ + 30], [LBX - 50, 46, LBZ + 40], [NX + 60, 96, NZ + 70], [NX + 26, 100, NZ + 41]], 1.6)].forEach(cv => { for (let q = 0; q < 2; q++) { const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x6cb6ff })); scene.add(m); packets.push({ m, c: cv, t: q / 2, sp: .3 }); } });
       racks.forEach(r => { const p = r.g.position; addCable('fiber', [[NX, 212, NZ], [NX, 290, NZ], [(NX + p.x) / 2, 305, (NZ + p.z) / 2], [p.x, 290, p.z], [p.x, 204, p.z]], 1.6);
         addCable('dac', [[p.x + 26, 200, p.z + 44], [p.x + 30, 120, p.z + 48], [p.x + 26, 26, p.z + 44]], 1.3);
         addCable('power', [[SXp, 4, 90], [SXp - 60, 4, p.z + 60], [p.x + 40, 4, p.z + 60], [p.x + 30, 4, p.z - 30]], 2); });
