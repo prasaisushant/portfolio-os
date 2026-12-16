@@ -305,7 +305,15 @@ const F1_TYRES = {
   hard:   { name: 'HARD',   grip: .945, wear: .68, heat: .8,  col: '#d7dbe2' }
 };
 const F1_SETUP_KEY = 'f1setup';
-const F1_SETUP_DEF = { tcs: true, abs: true, line: false, drive: 'rwd', tyres: 'medium', laps: 2 };
+const F1_SETUP_DEF = { tcs: true, abs: true, line: false, drive: 'rwd', tyres: 'medium', laps: 2, diff: 'medium' };
+/* AI difficulty. medium is the original tuning. pace: share of top speed on straights; corner: share of the
+   grip limit used in corners; brake: braking the AI plans for; line: how closely it follows the racing line
+   (a wider line is a bigger radius, which is what lets hard carry more speed); react: extra start delay (ms) */
+const F1_DIFF = {
+  easy: { name: 'Easy', pace: .86, corner: .70, brake: .52, line: .30, react: 260, wobble: 2 },
+  medium: { name: 'Medium', pace: 1, corner: .82, brake: .62, line: .45, react: 0, wobble: 1 },
+  hard: { name: 'Hard', pace: 1.04, corner: .87, brake: .66, line: .80, react: -60, wobble: .5 }
+};
 const loadF1Setup = () => { try { return Object.assign({}, F1_SETUP_DEF, JSON.parse(localStorage.getItem(F1_SETUP_KEY) || '{}')); } catch (e) { return Object.assign({}, F1_SETUP_DEF); } };
 const saveF1Setup = s => { try { localStorage.setItem(F1_SETUP_KEY, JSON.stringify(s)); } catch (e) {} };
 const _ang = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
@@ -415,6 +423,34 @@ function trackWalls(pts, W) {
   }
   return wall;
 }
+/* Racing line: the minimum-curvature path that stays inside the track (13 units clear of each edge).
+   It treats the line as an elastic band: each step nudges every point sideways to reduce the bend
+   (second difference) of the path through it, then clamps it to the track. Corners then come out as
+   outside on entry, clip the apex, run out to the outside on exit, and chicanes get straightened.
+   Solved on every 4th point first (fast to converge), then refined at full resolution. ~80 ms a track,
+   computed the first time a race on that track needs it. */
+function _bandLine(P, H, LIM, off, sched) {
+  const N = P.length, nx = new Float64Array(N), ny = new Float64Array(N);
+  for (let i = 0; i < N; i++) { nx[i] = -Math.sin(H[i]); ny[i] = Math.cos(H[i]); }
+  const px = new Float64Array(N), py = new Float64Array(N), dx = new Float64Array(N), dy = new Float64Array(N);
+  for (const [s, iters] of sched) for (let it = 0; it < iters; it++) {
+    for (let i = 0; i < N; i++) { px[i] = P[i][0] + nx[i] * off[i]; py[i] = P[i][1] + ny[i] * off[i]; }
+    for (let i = 0; i < N; i++) { const a = (i - s + N) % N, b = (i + s) % N; dx[i] = px[a] - 2 * px[i] + px[b]; dy[i] = py[a] - 2 * py[i] + py[b]; }
+    for (let i = 0; i < N; i++) { // gradient of sum |second difference|^2, projected onto the track normal
+      const a = (i - s + N) % N, b = (i + s) % N, gx = dx[a] - 2 * dx[i] + dx[b], gy = dy[a] - 2 * dy[i] + dy[b];
+      const o = off[i] - .07 * (gx * nx[i] + gy * ny[i]); off[i] = o > LIM ? LIM : o < -LIM ? -LIM : o;
+    }
+  }
+  return off;
+}
+function racingLine(pts, head, W) {
+  const N = pts.length, K = 4, LIM = W / 2 - 13, idx = [];
+  for (let i = 0; i < N; i += K) idx.push(i);
+  const c = _bandLine(idx.map(i => pts[i]), idx.map(i => head[i]), LIM, new Float64Array(idx.length), [[8, 1500], [4, 1500], [2, 1500], [1, 1500]]);
+  const off = new Float64Array(N);
+  for (let k = 0; k < idx.length; k++) { const i0 = idx[k], i1 = k + 1 < idx.length ? idx[k + 1] : N, o0 = c[k], o1 = c[(k + 1) % idx.length]; for (let i = i0; i < i1; i++) off[i] = o0 + (o1 - o0) * (i - i0) / (i1 - i0); }
+  return Array.from(_bandLine(pts, head, LIM, off, [[2, 150], [1, 150]]));
+}
 const _trackCache = new Map();
 function buildTrack(id) {
   if (_trackCache.has(id)) return _trackCache.get(id);
@@ -441,13 +477,9 @@ function buildTrack(id) {
   const RW = 5, radL = pts.map((_, i) => { const d = Math.abs(_ang(head[(i + RW) % N], head[(i - RW + N) % N])); return d > 1e-4 ? (2 * RW * F1_STEP) / d : 1e6; });
   const radAI = rad.map((r, i) => { let m = r; for (let k = -3; k <= 3; k++) m = Math.min(m, radL[(i + k + N) % N]); return m; });
   let length = 0; for (let i = 0; i < N; i++) { const a = pts[i], c2 = pts[(i + 1) % N]; length += Math.hypot(c2[0] - a[0], c2[1] - a[1]); }
-  // racing line: outside on entry, apex on the inside, smooth and bounded to the track
-  const sc = pts.map((_, i) => _ang(head[(i + WIN) % N], head[(i - WIN + N) % N]));
-  const norm = sc.map(a2 => Math.max(-1, Math.min(1, a2 / 1.05)));
-  const line = norm.map((_, i) => { let v2 = 0, w2 = 0; for (let k = -34; k <= 34; k++) { const ww = 1 - Math.abs(k) / 35; v2 += norm[(i + k + N) % N] * ww; w2 += ww; } return (v2 / w2) * (F1_W / 2 - 30); });
   const worldW = def.world[0], worldH = def.world[1];
   const sx = 118 / worldW, sy = 78 / worldH;
-  const T = { id: def.id, name: def.name, short: def.short || def.name, tag: def.tag || '', desc: def.desc, pts, head, curv, rad, radAI, line, N, get wall() { return this._wall || (this._wall = trackWalls(pts, F1_W)); }, W: F1_W, step: F1_STEP, length, map: { sx, sy }, worldW, worldH, drs: findDrs(pts, head), theme: def.theme || {} };
+  const T = { id: def.id, name: def.name, short: def.short || def.name, tag: def.tag || '', desc: def.desc, pts, head, curv, rad, radAI, N, get line() { return this._line || (this._line = racingLine(pts, head, F1_W)); }, get wall() { return this._wall || (this._wall = trackWalls(pts, F1_W)); }, W: F1_W, step: F1_STEP, length, map: { sx, sy }, worldW, worldH, drs: findDrs(pts, head), theme: def.theme || {} };
   _trackCache.set(id, T); return T;
 }
 F1_TRACKS.forEach(t => t.km = (buildTrack(t.id).length / 6000).toFixed(1) + ' km'); // 6 game units = 1 m
@@ -526,6 +558,7 @@ function f1Game(el, api, tid) {
 
   const setup = loadF1Setup();
   const LAPS = Math.max(1, Math.min(3, +setup.laps || 2));
+  const DIFF = F1_DIFF[setup.diff] || F1_DIFF.medium;
   const RACE_KEY = 'f1race2_' + T.id, LAP_KEY = 'f1lap2_' + T.id, SEC_KEY = 'f1sec2_' + T.id;
   const raceBest = best(RACE_KEY).best, loadSplits = () => { try { const a = JSON.parse(localStorage.getItem('arc_' + SEC_KEY) || 'null'); return Array.isArray(a) && a.length === 3 ? a : [null, null, null]; } catch (e) { return [null, null, null]; } };
   let bestSectors = loadSplits();
@@ -543,7 +576,7 @@ function f1Game(el, api, tid) {
       return Object.assign({}, t, {
         x: p[0] - Math.sin(h) * sd * 13, y: p[1] + Math.cos(h) * sd * 13, a: h, va: h,
         v: 0, idx: i, lap: -1, best: null, lapStart: 0, done: null,
-        off: sd * (3 + Math.random() * 8), react: 120 + Math.random() * 280,
+        off: sd * (3 + Math.random() * 8), react: Math.max(60, 120 + Math.random() * 280 + DIFF.react),
         ers: 1, boost: 0, boostT: 0, drs: false,
         tyre: 1, temp: .55, fuel: 1, compKey,
         steer: 0, steerIn: 0, omega: 0, slip: 0, braking: false, throttle: 0,
@@ -597,13 +630,13 @@ function f1Game(el, api, tid) {
           /* AI: grip-limited target speed with braking-distance lookahead + pure-pursuit steering */
           const tyreG = (.84 + .16 * c.tyre) * comp.grip;
           const aLatAt = vv => F1_PHYS.GRIP * (1 + F1_PHYS.DF * Math.min(1.1, (vv / F1_PHYS.VMAX) ** 2)) * tyreG;
-          let target = F1_PHYS.VMAX * (.86 + .14 * (c.skill || .94));
-          const look = Math.round((60 + c.v * c.v / (2 * F1_PHYS.BRAKE * .62)) / T.step); // far enough to stop from this speed
+          let target = F1_PHYS.VMAX * (.86 + .14 * (c.skill || .94)) * DIFF.pace;
+          const look = Math.round((60 + c.v * c.v / (2 * F1_PHYS.BRAKE * DIFF.brake)) / T.step); // far enough to stop from this speed
           for (let k = 0; k <= look; k++) {
             const R = T.radAI[(ni + k) % T.N];
             let vs = F1_PHYS.VMAX;
-            for (let it = 0; it < 2; it++) vs = Math.min(F1_PHYS.VMAX, Math.sqrt(aLatAt(vs) * R * .82));
-            const allowed = Math.sqrt(vs * vs + 2 * F1_PHYS.BRAKE * .62 * Math.max(0, k - 1) * T.step);
+            for (let it = 0; it < 2; it++) vs = Math.min(F1_PHYS.VMAX, Math.sqrt(aLatAt(vs) * R * DIFF.corner));
+            const allowed = Math.sqrt(vs * vs + 2 * F1_PHYS.BRAKE * DIFF.brake * Math.max(0, k - 1) * T.step);
             if (allowed < target) target = allowed;
           }
           target *= .97;
@@ -612,7 +645,7 @@ function f1Game(el, api, tid) {
           else if (dist > T.W / 2 - 12) target = Math.min(target, 3.4);
           const ld = Math.max(42, Math.min(440, c.v * 46, T.radAI[ni] * .75)); // shorter look-ahead in tight turns so the AI does not cut across the inside
           const ka = (ni + Math.max(3, Math.round(ld / T.step))) % T.N, tp = T.pts[ka], hh = T.head[ka];
-          let off = (T.line[ka] || 0) * .45 + c.off;
+          let off = (T.line[ka] || 0) * DIFF.line + c.off;
           if (dist > T.W / 2 - 14) off *= .25;
           if (ah.target && ah.gap < 80) off += c.off >= (ah.target.off || 0) ? 6 : -6;
           off = Math.max(-(T.W / 2 - 20), Math.min(T.W / 2 - 20, off));
@@ -626,7 +659,7 @@ function f1Game(el, api, tid) {
           if (c.boostT > 0) c.boostT -= dt;
           else if (c.ers > .25 && T.curv[ni] < .04 && !offTrack && Math.random() < .006) c.boostT = 90 + Math.random() * 90;
           wantBoost = c.boostT > 0 && thr ? 1 : 0;
-          if (Math.random() < .0012) c.off = (Math.random() - .5) * 12;
+          if (Math.random() < .0012) c.off = (Math.random() - .5) * 12 * DIFF.wobble;
           if (c.v < .35) { c.stalled += dt; if (c.stalled > 150) recover(c, 'stuck'); } else c.stalled = 0;
         }
       } else {
@@ -794,7 +827,7 @@ function f1Game(el, api, tid) {
     OS.notify('Race Control', `Chequered flag! You finished P${pos} in ${fmt(tt)}.`, '🏁'); OS.log(`finished F1 GP in P${pos}`);
     setTimeout(() => { const rows = order().map((c, i) => `<tr class="${c.player ? 'text-mauve font-bold' : ''}"><td class="pr-3">P${i + 1}</td><td class="pr-3"><span class="inline-block w-2.5 h-2.5 rounded-sm mr-1" style="background:${c.col}"></span>${c.drv}</td><td class="pr-3 text-overlay">${c.team}</td><td class="pr-3 text-right">${c.done ? fmt(c.done) : '+1 lap'}</td><td class="pl-3 text-right text-overlay">${Math.round(c.tyre * 100)}%</td></tr>`).join('');
       api.overlay(`<div class="text-4xl">${pos === 1 ? '🏆' : pos <= 3 ? '🍾' : '🏁'}</div><div class="text-2xl font-extrabold mt-1">${pos === 1 ? 'P1! Get in there!' : 'P' + pos + '. ' + ['', '', 'Podium!', 'Podium!', 'Points!', 'We go again.'][pos]}</div>
-        <div class="font-mono text-[10px] text-overlay mt-1">${T.name} · ${LAPS} laps · ${T.km || (T.length / 1000).toFixed(1) + ' km'}</div>
+        <div class="font-mono text-[10px] text-overlay mt-1">${T.name} · ${LAPS} laps · ${DIFF.name} AI · ${T.km || (T.length / 1000).toFixed(1) + ' km'}</div>
         <table class="mt-3 font-mono text-[12px] mx-auto text-left">${rows}</table><div class="mt-2 font-mono text-[11px] text-overlay">best lap ${me.best ? fmt(me.best) : '—'} · best race ${fmt(bt.best)}${G.penalty ? ' · incl. 5s penalty' : ''}</div>
         <div class="mt-4 flex gap-2 justify-center"><button data-again class="chip !bg-mauve !text-crust font-bold">↻ race again</button><button data-menu class="chip">← games</button></div>`, o => { o.querySelector('[data-again]').onclick = reset; o.querySelector('[data-menu]').onclick = api.menu; });
       if (pos === 1) OS.say('P1!!! *zoomies around the paddock* 🏆🐕'); }, 900); };
@@ -1040,8 +1073,9 @@ OS.app({ id: 'arcade', title: 'Arcade', icon: '🏎️', label: 'Arcade', sub: '
             <span class="flex items-center gap-1.5"><span class="text-overlay">TYRE</span>${chipBtn('S', su.tyres === 'soft', 'data-set="tyres" data-val="soft"')}${chipBtn('M', su.tyres === 'medium', 'data-set="tyres" data-val="medium"')}${chipBtn('H', su.tyres === 'hard', 'data-set="tyres" data-val="hard"')}</span>
             <span class="flex items-center gap-1.5"><span class="text-overlay">ASSISTS</span>${chipBtn('TCS', !!su.tcs, 'data-tog="tcs"')}${chipBtn('ABS', !!su.abs, 'data-tog="abs"')}${chipBtn('LINE', !!su.line, 'data-tog="line"')}</span>
             <span class="flex items-center gap-1.5"><span class="text-overlay">LAPS</span>${[1, 2, 3].map(n => chipBtn(String(n), +su.laps === n, `data-set="laps" data-val="${n}"`)).join('')}</span>
+            <span class="flex items-center gap-1.5"><span class="text-overlay">AI</span>${Object.entries(F1_DIFF).map(([k, d]) => chipBtn(d.name.toUpperCase(), (su.diff || 'medium') === k, `data-set="diff" data-val="${k}"`)).join('')}</span>
           </div>
-          <div class="mt-1.5 text-[10px] font-mono text-overlay">AWD + assists tame the car; RWD without TCS will bite. Tyres wear over the race.</div>
+          <div class="mt-1.5 text-[10px] font-mono text-overlay">AWD + assists tame the car; RWD without TCS will bite. Tyres wear over the race. AI sets how hard the other four drivers push.</div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${F1_TRACKS.map(t => `<button data-track="${t.id}" class="text-left rounded-2xl p-4 bg-surface/50 hover:bg-surface border border-surface transition">
           <div class="flex items-start justify-between gap-2"><div class="flex gap-1.5 text-2xl">${t.icon}</div><div class="text-right font-mono text-[10px] text-overlay">${t.km}<br/>${t.tag}</div></div>

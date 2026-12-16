@@ -191,7 +191,7 @@ OS.F1_3D = (THREE, T, el) => {
     const pos = [], idx = [];
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N, a = P[i], b = P[j], na = nrm(i), o = T.line[i] || 0;
-      const vx = b[0] - a[0], vy = b[1] - a[1], L = Math.hypot(vx, vy) || 1, w = 1.05;
+      const vx = b[0] - a[0], vy = b[1] - a[1], L = Math.hypot(vx, vy) || 1, w = 1.6;
       const px = -vy / L * w, pz = vx / L * w;
       const lx = a[0] + na[0] * o, lz = a[1] + na[1] * o;
       pos.push(lx - px, .62, lz - pz, lx + px, .62, lz + pz);
@@ -201,7 +201,7 @@ OS.F1_3D = (THREE, T, el) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x57d98b, transparent: true, opacity: .30, side: THREE.DoubleSide, depthWrite: false }));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x57d98b, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false }));
     m.visible = false; m.renderOrder = 2; scene.add(m); return m;
   })();
 
