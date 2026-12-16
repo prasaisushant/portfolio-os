@@ -10,11 +10,11 @@ const canvasIn = (el, cls = '') => { const cv = OS.h(`<canvas class="absolute in
 
 /* ======================= F1 GRAND PRIX ======================= */
 const TEAMS = [
-  { team: 'Kubi Racing', drv: 'YOU', col: '#3daee9', player: true },
-  { team: 'Scuderia Pipeline', drv: 'J. Enkins', col: '#e0112b', skill: .97 },
-  { team: 'Team Rollback', drv: 'T. Erraform', col: '#6cb6ff', skill: .95 },
-  { team: 'Canary Racing', drv: 'A. Nsible', col: '#e8c468', skill: .93 },
-  { team: 'Null Pointer F1', drv: 'K. Ubectl', col: '#f5a25d', skill: .9 }
+  { team: 'Kubi Racing', drv: 'YOU', col: '#3daee9', no: 1, player: true },
+  { team: 'Scuderia Pipeline', drv: 'J. Enkins', col: '#e0112b', no: 16, skill: .97 },
+  { team: 'Team Rollback', drv: 'T. Erraform', col: '#6cb6ff', no: 4, skill: .95 },
+  { team: 'Canary Racing', drv: 'A. Nsible', col: '#e8c468', no: 23, skill: .93 },
+  { team: 'Null Pointer F1', drv: 'K. Ubectl', col: '#f5a25d', no: 11, skill: .9 }
 ];
 const F1_TRACKS = [
   { id: 'kathmandu', icon: "🏎️", name: "Kathmandu Baku GP", short: "Kathmandu GP", tag: "home race · Baku-inspired street blast",
@@ -462,7 +462,7 @@ function f1Game(el, api, tid) {
       const k = GRID[k0], i = (T.N - 8 - k * 6) % T.N, p = T.pts[i], h = T.head[i], sd = k % 2 ? 1 : -1;
       const compKey = t.player ? (F1_TYRES[setup.tyres] ? setup.tyres : 'medium') : AI_TYRES[k0];
       return Object.assign({}, t, {
-        x: p[0] - Math.sin(h) * sd * 26, y: p[1] + Math.cos(h) * sd * 26, a: h, va: h,
+        x: p[0] - Math.sin(h) * sd * 13, y: p[1] + Math.cos(h) * sd * 13, a: h, va: h,
         v: 0, idx: i, lap: -1, best: null, lapStart: 0, done: null,
         off: sd * (3 + Math.random() * 8), react: 120 + Math.random() * 280,
         ers: 1, boost: 0, boostT: 0, drs: false,
@@ -479,7 +479,6 @@ function f1Game(el, api, tid) {
     api.overlay(null);
   };
   const nearest = c => { let bi = c.idx, bd = 1e9; for (let k = -30; k <= 50; k++) { const i = (c.idx + k + T.N) % T.N, p = T.pts[i], d = (p[0] - c.x) ** 2 + (p[1] - c.y) ** 2; if (d < bd) { bd = d; bi = i; } } return [bi, Math.sqrt(bd)]; };
-  const CAR = { len: 30, rad: 13 };
   const prog = c => (c.lap) * T.N + c.idx;
   const aheadOf = c => { let gap = Infinity, target = null; G.cars.forEach(o => { if (o === c || o.done) return; const d = prog(o) - prog(c); if (d > 0 && d * T.step < gap) { gap = d * T.step; target = o; } }); return { target, gap }; };
   const say = (t, ms = 1800) => { G.msg = t; G.msgUntil = now() + ms; };
@@ -667,30 +666,43 @@ function f1Game(el, api, tid) {
       }
       c.idx = ni; c.offTrack = offTrack;
     });
-    // car contact (impulse + spin + damage)
+    // car contact — three circles per car (front/middle/rear) so long cars touch at the right places
+    const HIT = [[-12, 5.0], [0, 6.3], [12, 5.0]];
+    const bodyPts = c2 => {
+      const ca = Math.cos(c2.a), sa = Math.sin(c2.a);
+      return HIT.map(([o, r2]) => [c2.x + ca * o, c2.y + sa * o, r2]);
+    };
     for (let i = 0; i < G.cars.length; i++) for (let j = i + 1; j < G.cars.length; j++) {
-      const a = G.cars[i], c = G.cars[j]; let dx = c.x - a.x, dy = c.y - a.y; let d = Math.hypot(dx, dy);
-      if (d < 0.001) { dx = 1; dy = 0; d = 1; }
-      const minD = CAR.rad * 2;
-      if (d < minD) {
-        const nx = dx / d, ny = dy / d, overlap = minD - d;
-        a.x -= nx * overlap / 2; a.y -= ny * overlap / 2; c.x += nx * overlap / 2; c.y += ny * overlap / 2;
-        const avx = Math.cos(a.va) * a.v, avy = Math.sin(a.va) * a.v, cvx = Math.cos(c.va) * c.v, cvy = Math.sin(c.va) * c.v;
-        const rel = (avx - cvx) * nx + (avy - cvy) * ny;
-        if (rel > 0) {
-          const imp = rel * .55;
-          const avx2 = avx - imp * nx, avy2 = avy - imp * ny, cvx2 = cvx + imp * nx, cvy2 = cvy + imp * ny;
-          a.v = Math.max(0, Math.hypot(avx2, avy2) * .96); c.v = Math.max(0, Math.hypot(cvx2, cvy2) * .96);
-          a.va = Math.atan2(avy2, avx2); c.va = Math.atan2(cvy2, cvx2);
-          const tx = -ny, ty = nx;
-          a.spin += (avx2 * tx + avy2 * ty) * .014; c.spin -= (cvx2 * tx + cvy2 * ty) * .014;
-        } else { a.v *= .985; c.v *= .985; }
-        const sev = Math.min(1, (rel + overlap) * .10);
-        a.hit = c.hit = t; a.slip = Math.min(1, a.slip + .12 + sev * .2); c.slip = Math.min(1, c.slip + .12 + sev * .2);
-        a.dmg = Math.min(1, a.dmg + sev * .25); c.dmg = Math.min(1, c.dmg + sev * .25);
-        a.dmgAero = Math.min(1, a.dmgAero + sev * .18); c.dmgAero = Math.min(1, c.dmgAero + sev * .18);
-        if (a.player || c.player) say(sev > .35 ? '💥 HEAVY CONTACT! wing damage' : 'CONTACT! watch the mirrors', sev > .35 ? 1800 : 1200);
+      const a = G.cars[i], c = G.cars[j];
+      const ap = bodyPts(a), cp = bodyPts(c);
+      let best = null;
+      for (const pa of ap) for (const pc of cp) {
+        const dx = pc[0] - pa[0], dy = pc[1] - pa[1], d = Math.hypot(dx, dy) || .001;
+        const overlap = pa[2] + pc[2] - d;
+        if (overlap > 0 && (!best || overlap > best.overlap)) best = { nx: dx / d, ny: dy / d, overlap };
       }
+      if (!best) continue;
+      const { nx, ny, overlap } = best;
+      a.x -= nx * overlap / 2; a.y -= ny * overlap / 2;
+      c.x += nx * overlap / 2; c.y += ny * overlap / 2;
+      const avx = Math.cos(a.va) * a.v, avy = Math.sin(a.va) * a.v;
+      const cvx = Math.cos(c.va) * c.v, cvy = Math.sin(c.va) * c.v;
+      const rel = (avx - cvx) * nx + (avy - cvy) * ny;
+      if (rel > 0) {
+        const imp = rel * .55;
+        const avx2 = avx - imp * nx, avy2 = avy - imp * ny;
+        const cvx2 = cvx + imp * nx, cvy2 = cvy + imp * ny;
+        a.v = Math.max(0, Math.hypot(avx2, avy2) * .96); c.v = Math.max(0, Math.hypot(cvx2, cvy2) * .96);
+        a.va = Math.atan2(avy2, avx2); c.va = Math.atan2(cvy2, cvx2);
+        const tx = -ny, ty = nx;
+        a.spin += (avx2 * tx + avy2 * ty) * .014; c.spin -= (cvx2 * tx + cvy2 * ty) * .014;
+      } else { a.v *= .985; c.v *= .985; }
+      const sev = Math.min(1, (rel + overlap) * .10);
+      a.hit = c.hit = t;
+      a.slip = Math.min(1, a.slip + .10 + sev * .18); c.slip = Math.min(1, c.slip + .10 + sev * .18);
+      a.dmg = Math.min(1, a.dmg + sev * .22); c.dmg = Math.min(1, c.dmg + sev * .22);
+      a.dmgAero = Math.min(1, a.dmgAero + sev * .16); c.dmgAero = Math.min(1, c.dmgAero + sev * .16);
+      if (a.player || c.player) say(sev > .35 ? '💥 HEAVY CONTACT! wing damage' : 'CONTACT! watch the mirrors', sev > .35 ? 1800 : 1200);
     }
     const p = order().indexOf(G.me) + 1; if (p !== G.lastPos && racing) { G.posPrev = G.lastPos; G.posFlash = t + 1200; G.lastPos = p; }
   };
