@@ -42,8 +42,82 @@ Z.initVehicles = (G) => {
     return geoCache[type] = { body, cab, roof, tyre, rim, zr, zf };
   };
 
+  /* ---------- painted-on detail: wheel arches, door seams, handles, trim, plates, rims ---------- */
+  const aniso = Math.min(8, G.renderer.capabilities.getMaxAnisotropy());
+  const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
+  const detailCache = {};
+  const carDetail = type => {
+    if (detailCache[type]) return detailCache[type];
+    const d = CARS[type], gg = carGeos(type), L = d.L / 2, top = d.h1 + .03, bot = d.h0 - .03, H = top - bot;
+    const cw = 1024, ch = Math.round(cw * H / d.L);
+    const tex = canvasTex(cw, ch, (g) => {
+      const X = z => (z + L) / d.L * cw, Y = y => (top - y) / H * ch, S = cw / d.L;
+      g.beginPath(); [[-L, d.h0 + .1], [-L, d.h1 - d.tail], [-L + .3, d.h1], [L - .6, d.h1 - d.nose * .3], [L, d.h1 - d.nose], [L, d.h0 + .14], [L - .3, d.h0], [-L + .3, d.h0]].forEach(([z, y], i) => i ? g.lineTo(X(z), Y(y)) : g.moveTo(X(z), Y(y))); g.closePath(); g.clip();
+      // body shading: shoulder highlight, darker rocker
+      const sh = g.createLinearGradient(0, 0, 0, ch); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.12, 'rgba(255,255,255,.22)'); sh.addColorStop(.22, 'rgba(255,255,255,0)'); sh.addColorStop(.7, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.4)'); g.fillStyle = sh; g.fillRect(0, 0, cw, ch);
+      // side moulding
+      const my = Y(d.h0 + (d.h1 - d.h0) * .42); g.fillStyle = 'rgba(10,10,12,.85)'; g.fillRect(X(-L + .55), my, X(L - .55) - X(-L + .55), .035 * S); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(X(-L + .55), my - 1, X(L - .55) - X(-L + .55), 1.5);
+      if (type === 'taxi') { const by = Y(d.h1 - .09); for (let k = 0; k * .1 < d.L; k++) for (let j = 0; j < 2; j++) { g.fillStyle = (k + j) % 2 ? '#111' : '#f2f2f2'; g.fillRect(X(-L + k * .1), by + j * .05 * S, .1 * S + 1, .05 * S + 1); } }
+      if (type === 'police') { g.fillStyle = '#0d1a3a'; g.font = `900 ${Math.round(.17 * S)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; }
+      // door seams + handles
+      if (!d.boxy) {
+        const doors = type === 'sports' || type === 'muscle' || type === 'compact' ? [[gg.zf - .05, gg.zr + d.rw * .3]] : [[gg.zf - .05, (gg.zf + gg.zr) / 2 + .1], [(gg.zf + gg.zr) / 2 + .1, gg.zr + .2]];
+        for (const [zf, zr] of doors) {
+          for (const z of [zf, zr]) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(X(z) - 1.5, Y(d.h1 - .01), 3, Y(d.h0 + .07) - Y(d.h1 - .01)); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(X(z) + 1.5, Y(d.h1 - .01), 1.5, Y(d.h0 + .07) - Y(d.h1 - .01)); }
+          g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(X(zr), Y(d.h0 + .07), X(zf) - X(zr), 2);
+          const hx = X(zr + .14), hy = Y(d.h1 - .1); g.fillStyle = '#1a1a1a'; g.fillRect(hx - 2, hy - 2, .2 * S + 4, .045 * S + 4); g.fillStyle = '#d6d9dd'; g.fillRect(hx, hy, .2 * S, .045 * S);
+        }
+      } else { // van: sliding door + rear seam
+        for (const z of [gg.zf - .1, gg.zf - 1.3, -L + .25]) { g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(X(z) - 1.5, Y(d.h1 + .0), 3, Y(d.h0 + .07) - Y(d.h1)); }
+        g.fillStyle = '#d6d9dd'; g.fillRect(X(gg.zf - 1.2), Y(d.h1 - .18), .25 * S, .05 * S);
+      }
+      if (type === 'police') g.fillText('POLICE', X((gg.zf + gg.zr) / 2 + .1), Y((d.h0 + d.h1) / 2 + .05));
+      // fuel cap + side markers
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(X(-L + .75), Y(d.h1 - .14), .055 * S, 0, 7); g.stroke();
+      g.fillStyle = '#ff9a1a'; g.fillRect(X(L - .22), Y(d.h0 + (d.h1 - d.h0) * .62), .09 * S, .035 * S);
+      g.fillStyle = '#c4161c'; g.fillRect(X(-L + .12), Y(d.h0 + (d.h1 - d.h0) * .62), .09 * S, .035 * S);
+      // wheel arches (dark wells so the tyres sit inside the body)
+      for (const sz of [1, -1]) {
+        const z = sz * d.wb / 2 + (type === 'van' && sz < 0 ? .25 : 0), rr = (d.wr + .07) * S;
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(X(z), Y(d.wr), rr + .04 * S, 0, 7); g.fill();
+        g.fillStyle = '#060606'; g.beginPath(); g.arc(X(z), Y(d.wr), rr, 0, 7); g.fill();
+      }
+    });
+    const sideM = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: .4, metalness: .2, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
+    const plane = () => new THREE.PlaneGeometry(d.L, H);
+    const gL = plane(); gL.rotateY(-Math.PI / 2); gL.translate(-(d.W / 2 - .003), (top + bot) / 2, 0);
+    const gR = plane(); const uv = gR.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); gR.rotateY(Math.PI / 2); gR.translate(d.W / 2 - .003, (top + bot) / 2, 0);
+    return detailCache[type] = { sideM, sideG: Z.mergeGeoms(THREE, [gL, gR]) };
+  };
+  const plateMs = [];
+  for (let k = 0; k < 8; k++) {
+    const t = canvasTex(256, 64, (g, w, h) => {
+      g.fillStyle = '#f4f1e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d4f91'; g.fillRect(0, 0, w, 14);
+      g.fillStyle = '#fff'; g.font = '800 11px system-ui'; g.textAlign = 'center'; g.fillText('SUDO STREETS', w / 2, 11);
+      const A = 'ABCDEFGHJKLMNPRSTUVWXYZ', n = () => Math.floor(Math.random() * 10), a = () => A[Math.floor(Math.random() * A.length)];
+      g.fillStyle = '#16233a'; g.font = '900 38px ui-monospace,monospace'; g.fillText(`${n()}${a()}${a()} ${n()}${n()}${n()}`, w / 2, 54);
+      g.strokeStyle = '#333'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, w - 3, h - 3);
+    });
+    plateMs.push(new THREE.MeshStandardMaterial({ map: t, roughness: .5, metalness: .3 }));
+  }
+  const plateG = new THREE.PlaneGeometry(.52, .13);
+  const rimFace = canvasTex(256, 256, (g, w, h) => {
+    const c = w / 2; g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, w, h);
+    const gr = g.createRadialGradient(c, c, 10, c, c, c); gr.addColorStop(0, '#f2f4f7'); gr.addColorStop(.8, '#aeb4bc'); gr.addColorStop(.95, '#e8ebee'); gr.addColorStop(1, '#6d737a'); g.fillStyle = gr; g.beginPath(); g.arc(c, c, c - 2, 0, 7); g.fill();
+    g.fillStyle = '#121416'; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; g.beginPath(); g.moveTo(c + Math.cos(a - .32) * 42, c + Math.sin(a - .32) * 42); g.lineTo(c + Math.cos(a - .42) * 108, c + Math.sin(a - .42) * 108); g.arc(c, c, 108, a - .42, a + .42); g.lineTo(c + Math.cos(a + .32) * 42, c + Math.sin(a + .32) * 42); g.closePath(); g.fill(); }
+    g.fillStyle = '#cfd3d8'; g.beginPath(); g.arc(c, c, 30, 0, 7); g.fill(); g.fillStyle = '#3a3d42'; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + .6; g.beginPath(); g.arc(c + Math.cos(a) * 19, c + Math.sin(a) * 19, 4, 0, 7); g.fill(); }
+  });
+  const tyreFace = canvasTex(256, 256, (g, w, h) => {
+    const c = w / 2; g.fillStyle = '#111'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1d1d1d'; g.beginPath(); g.arc(c, c, c - 4, 0, 7); g.fill(); g.strokeStyle = '#2c2c2c'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, c - 26, 0, 7); g.stroke();
+    g.fillStyle = '#3a3a3a'; for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; g.save(); g.translate(c + Math.cos(a) * (c - 16), c + Math.sin(a) * (c - 16)); g.rotate(a + Math.PI / 2); g.fillRect(-3, -2, k % 7 < 4 ? 6 : 3, 4); g.restore(); }
+  });
+  const rimFaceM = new THREE.MeshStandardMaterial({ map: rimFace, metalness: .85, roughness: .3 }), tyreFaceM = new THREE.MeshStandardMaterial({ map: tyreFace, roughness: .9 });
+  const tyreTread = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#171717'; g.fillRect(0, 0, w, h); g.fillStyle = '#080808'; for (let x = 0; x < w; x += 16) { g.fillRect(x, 0, 6, h * .42); g.fillRect(x + 8, h * .58, 6, h * .42); } g.fillRect(0, h * .47, w, h * .06); }); tyreTread.wrapS = THREE.RepeatWrapping; tyreTread.repeat.set(3, 1);
+  const treadM = new THREE.MeshStandardMaterial({ map: tyreTread, roughness: .95 });
+
   G.vehicles = [];
-  const mk = (kind, def, m) => ({ kind, def, m, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, w: 0, pitch: 0, roll: 0, steer: 0, hp: def.hp, maxHp: def.hp, air: false, driver: null, ai: null, rpm: 0, thr: 0, brk: 0, hand: 0, slip: 0, t: 0 });
+  const mk = (kind, def, m) => ({ kind, def, m, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, w: 0, pitch: 0, roll: 0, steer: 0, hp: def.hp, maxHp: def.hp, air: false, driver: null, ai: null, rpm: 0, thr: 0, brk: 0, hand: 0, slip: 0, t: 0, speed: 0, vf: 0 });
 
   G.spawnCar = (type, x, z, h, o = {}) => {
     const d = CARS[type], gg = carGeos(type), g = new THREE.Group(), body = new THREE.Group(); g.add(body);
@@ -66,15 +140,19 @@ Z.initVehicles = (G) => {
     if (type === 'police') { bar = { r: new THREE.Mesh(new THREE.BoxGeometry(.45, .12, .28), new THREE.MeshBasicMaterial({ color: 0xff2222 })), b: new THREE.Mesh(new THREE.BoxGeometry(.45, .12, .28), new THREE.MeshBasicMaterial({ color: 0x2255ff })) }; bar.r.position.set(-.24, d.h1 + d.ch + .12, -.1); bar.b.position.set(.24, d.h1 + d.ch + .12, -.1); body.add(bar.r, bar.b); }
     if (type === 'taxi') { const s = new THREE.Mesh(new THREE.BoxGeometry(.7, .2, .3), new THREE.MeshStandardMaterial({ color: 0xfff6c0, emissive: 0xffd34d, emissiveIntensity: .8 })); s.position.set(0, d.h1 + d.ch + .14, -.1); body.add(s); }
     if (type === 'sports' || type === 'muscle') { const sp = add(new THREE.BoxGeometry(d.W - .3, .05, .3), type === 'sports' ? trimM : paint); sp.position.set(0, d.h1 + .2, -L + .2); for (const s of [-1, 1]) { const st = add(new THREE.BoxGeometry(.05, .2, .1), trimM); st.position.set(s * .5, d.h1 + .08, -L + .2); } }
+    const det = carDetail(type); const side = new THREE.Mesh(det.sideG, det.sideM); side.renderOrder = 1; body.add(side);
+    const pm = plateMs[Math.floor(r() * plateMs.length)];
+    const pf = new THREE.Mesh(plateG, pm); pf.position.set(0, d.h0 + .1, L + .1); body.add(pf);
+    const pb = new THREE.Mesh(plateG, pm); pb.position.set(0, ty - .2, -L - .07); pb.rotation.y = Math.PI; body.add(pb);
     const wheels = [];
     for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
       const piv = new THREE.Group(); piv.position.set(sx * (d.W / 2 - .17), d.wr, sz * d.wb / 2 + (type === 'van' ? .25 : 0)); g.add(piv);
-      const spin = new THREE.Group(); piv.add(spin); add(gg.tyre, tyreM, spin); const rm = add(gg.rim, rimM, spin); rm.position.x = sx * .01;
+      const spin = new THREE.Group(); piv.add(spin); add(gg.tyre, [treadM, tyreFaceM, tyreFaceM], spin); const rm = add(gg.rim, [rimM, rimFaceM, rimFaceM], spin); rm.position.x = sx * .01;
       wheels.push({ piv, spin, front: sz > 0 });
     }
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(d.W * 1.35, d.L * 1.12).rotateX(-Math.PI / 2), blobM); blob.position.y = .04; blob.renderOrder = 1; g.add(blob);
     scene.add(g);
-    const v = mk('car', d, g); v.type = type; v.paint = paint; v.wheels = wheels; v.body = body; v.bar = bar;
+    const v = mk('car', d, g); v.type = type; v.paint = paint; v.parts = { bf, br }; v.wheels = wheels; v.body = body; v.bar = bar;
     v.x = x; v.z = z; v.h = h; v.y = W.groundAt(x, z); v.mass = d.mass; v.I = d.mass * (d.L * d.L) / 12 * 1.1;
     v.a = d.wb * .48; v.b = d.wb * .52; v.cd = d.eng / (d.top * d.top);
     v.lights = [[-(d.W / 2 - .3), ny, L + .1, 1], [(d.W / 2 - .3), ny, L + .1, 1], [-(d.W / 2 - .28), ty, -L - .1, 0], [(d.W / 2 - .28), ty, -L - .1, 0]];
@@ -158,9 +236,31 @@ Z.initVehicles = (G) => {
   G.removeVehicle = v => { scene.remove(v.m); if (v.blob && v.blob.parent === scene) scene.remove(v.blob); v.removed = true; v.paint && v.paint.dispose(); };
 
   /* ---------- damage + explosions ---------- */
+  const debris = G.debris = [];
+  const shed = (v, part, dir) => {
+    part.updateWorldMatrix(true, false); const p = new THREE.Vector3(), q = new THREE.Quaternion(); part.matrixWorld.decompose(p, q, new THREE.Vector3());
+    part.removeFromParent(); part.position.copy(p); part.quaternion.copy(q); scene.add(part);
+    const sh = Math.sin(v.h), ch = Math.cos(v.h);
+    debris.push({ m: part, vx: v.vx * .6 + sh * dir * 3 + (r() - .5) * 2, vy: 3 + r() * 2, vz: v.vz * .6 + ch * dir * 3 + (r() - .5) * 2, sx: (r() - .5) * 8, sz: (r() - .5) * 8, t: 0 });
+    G.A.thud && G.A.thud(.5); G.fx.spark(p.x, p.y, p.z, 8);
+  };
+  G.updateDebris = dt => {
+    for (let i = debris.length - 1; i >= 0; i--) {
+      const d = debris[i]; d.t += dt; const m = d.m, gr = W.groundAt(m.position.x, m.position.z) + .06;
+      if (m.position.y > gr || d.vy > 0) { d.vy -= 20 * dt; m.position.x += d.vx * dt; m.position.y += d.vy * dt; m.position.z += d.vz * dt; m.rotation.x += d.sx * dt; m.rotation.z += d.sz * dt; if (m.position.y < gr) { m.position.y = gr; d.vy = Math.abs(d.vy) > 3 ? -d.vy * .3 : 0; d.vx *= .5; d.vz *= .5; d.sx *= .4; d.sz *= .4; if (!d.vy) { m.rotation.x = 0; m.rotation.z = 0; } } }
+      if (d.t > 25) { scene.remove(m); debris.splice(i, 1); }
+    }
+    if (debris.length > 30) scene.remove(debris.shift().m);
+  };
   G.damageVehicle = (v, dmg, src) => {
     if (v.wrecked || v.god) return;
     v.hp -= dmg;
+    if (v.kind === 'car' && v.parts) { // panels come loose as the car takes a beating
+      const f = v.hp / v.maxHp;
+      if (f < .6 && v.parts.bf) { shed(v, v.parts.bf, 1); v.parts.bf = null; }
+      if (f < .4 && v.parts.br) { shed(v, v.parts.br, -1); v.parts.br = null; }
+      if (f < .5 && !v.cracked) { v.cracked = true; v.paint.roughness = .55; v.paint.clearcoat = .2; }
+    }
     if (src === G.player && v.ai && (v.ai.mode === 'police' || v.type === 'police') && G.wanted.level < 2) G.crime('copcar', v);
     if (v.hp <= 0 && !v.burn) { v.burn = v.kind === 'car' ? 3.5 : .01; v.burnSrc = src; if (v.ai && v.ai.mode !== 'player') v.ai.mode = 'none'; }
   };
@@ -332,7 +432,7 @@ Z.initVehicles = (G) => {
       v.vy -= 20 * dt; v.y += v.vy * dt;
       if (v.tumble) v.roll += v.tumble * dt;
       if (v.y <= g) {
-        const impact = -v.vy; v.y = g; v.air = false; v.vy = 0;
+        const impact = -v.vy; v.y = g; v.air = false; v.vy = 0; v.hv = (v.hv || 0) - Math.min(impact, 14) * .09; v.pv = (v.pv || 0) + (r() - .5) * impact * .05;
         if (v.tumble) { v.tumble = 0; v.roll = 0; }
         if (impact > 5) { G.A.thud(Z.clamp(impact / 14, 0, 1)); if (v.driver === G.player) G.shake(impact / 30); if (impact > 13) G.damageVehicle(v, (impact - 13) * 4, null); }
         G.fx.dust(v.x, v.y + .2, v.z);
@@ -445,10 +545,17 @@ Z.initVehicles = (G) => {
     const gF = W.groundAt(v.x + sh * d.wb / 2, v.z + ch * d.wb / 2), gR = W.groundAt(v.x - sh * d.wb / 2, v.z - ch * d.wb / 2);
     let slope = Math.atan2(gF - gR, d.wb);
     if (v.air) { v.pitchA = Z.lerp(v.pitchA || 0, Z.clamp(Math.atan2(v.vy, Math.max(Math.abs(vf), 5)) * .7, -.6, .6), dt * 2); slope = v.pitchA; } else v.pitchA = slope;
-    const susP = Z.clamp(-(v.accF || 0) * .006, -.05, .05), susR = Z.clamp((v.accL || 0) * .01, -.07, .07);
-    v.pitch = Z.lerp(v.pitch, susP, dt * 6); if (!v.tumble) v.roll = Z.lerp(v.roll, susR, dt * 6);
+    // sprung body: dive under braking, squat on throttle, lean in corners, bounce after landings (slightly under-damped so it settles with a wobble)
+    const soft = d.boxy ? 1.4 : v.type === 'sports' ? .6 : 1;
+    const susP = Z.clamp(-(v.accF || 0) * .009 * soft, -.08, .08), susR = Z.clamp((v.accL || 0) * .014 * soft, -.11, .11);
+    const kS = 110 / soft, cS = 2 * Math.sqrt(kS) * .38;
+    v.pv = v.pv || 0; v.rv = v.rv || 0; v.hv = v.hv || 0; v.hy = v.hy || 0;
+    v.pv += ((susP - v.pitch) * kS - v.pv * cS) * dt; v.pitch += v.pv * dt;
+    if (!v.tumble) { v.rv += ((susR - v.roll) * kS - v.rv * cS) * dt; v.roll += v.rv * dt; }
+    v.hv += (-v.hy * kS * 1.2 - v.hv * cS) * dt; v.hy = Z.clamp(v.hy + v.hv * dt, -.14, .1);
+    if (!isFinite(v.pitch + v.roll + v.hy)) { v.pitch = v.roll = v.hy = v.pv = v.rv = v.hv = 0; }
     v.m.position.set(v.x, v.y, v.z); v.m.rotation.set(-slope, v.h, 0, 'YXZ');
-    v.body.rotation.set(v.pitch, 0, v.roll);
+    v.body.rotation.set(v.pitch, 0, v.roll); v.body.position.y = v.hy;
     for (const w of v.wheels) { w.spin.rotation.x += vf / d.wr * dt; if (w.front) w.piv.rotation.y = v.steer; }
     if (v.bar) { const t = G.time * 8; v.bar.r.material.color.setScalar(0).setRGB(Math.sin(t) > 0 ? 1 : .15, 0, 0); v.bar.b.material.color.setRGB(0, .1, Math.sin(t) > 0 ? .15 : 1); }
     // tyre marks + smoke when sliding

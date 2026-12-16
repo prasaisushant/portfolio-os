@@ -406,7 +406,7 @@ Z.MISSIONS = [
             G.renderer.domElement.parentElement.appendChild(box);
             G.endShooter = () => back(false, 0);
             try {
-              handle = window.RetroShooter.start({ container: box, level: 'mission', isActive: () => G.inShooter && OS.isActive('azura'), onComplete: r => setTimeout(() => back(!!(r && r.won), r && r.score), 0), onExit: () => setTimeout(() => back(false, 0), 0) });
+              handle = window.RetroShooter.start({ container: box, level: 'mission', isActive: () => G.inShooter && OS.isActive('arcade'), onComplete: r => setTimeout(() => back(!!(r && r.won), r && r.score), 0), onExit: () => setTimeout(() => back(false, 0), 0) });
             } catch (e) { console.warn(e); back(false, 0); result = { broken: true }; }
           }, 900);
         }).catch(() => { cv.style.filter = ''; result = { broken: true }; });

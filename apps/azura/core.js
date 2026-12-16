@@ -47,34 +47,54 @@ Z.textures = (THREE, renderer) => {
   T.water = tex(256, 256, (g, w, h) => { g.fillStyle = '#7f7f7f'; g.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { g.strokeStyle = r() < .5 ? '#9a9a9a' : '#666'; g.globalAlpha = .5; g.lineWidth = 1 + r() * 2; const x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 6, y - 3, x + 14, y); g.stroke(); } g.globalAlpha = 1; }, false);
 
   // building facades: colour map + matching "lit windows" emissive map. 8 columns x 8 floors per tile.
+  // 'deco' is the pastel beachfront style: ribbon windows, eyebrow ledges and vertical fins.
   const facade = (style) => {
-    const W = 512, H = 512, cw = W / 8, fh = H / 8, lit = [];
-    for (let i = 0; i < 64; i++) lit.push(r() < (style === 'glass' ? .45 : .35));
+    const W = 512, H = 512, cw = W / 8, fh = H / 8, lit = [], curtain = [], ac = [];
+    for (let i = 0; i < 64; i++) { lit.push(r() < (style === 'glass' ? .45 : .35)); curtain.push(r() < .45 ? Z.pick(r, ['#c9a37a', '#e8dcc0', '#8fa9b8', '#b87a7a', '#d8c27a', '#9a8fb8']) : null); ac.push(r() < .12); }
+    const win = (fx, fy) => style === 'glass' ? [fx * cw + 2, fy * fh + 3, cw - 4, fh - 6]
+      : style === 'deco' ? [fx * cw + (fx % 4 === 0 ? 10 : 0), fy * fh + fh * .3, cw - (fx % 4 === 0 ? 10 : 0) - (fx % 4 === 3 ? 10 : 0), fh * .42]
+      : [fx * cw + cw * .2, fy * fh + fh * .22, cw * .6, fh * .58];
     const col = tex(W, H, (g) => {
-      const P = { glass: ['#5c7f93', '#20313d', '#7fa9bf'], office: ['#c9c2b4', '#2c3640', '#b5ad9d'], brick: ['#9c4f3c', '#2a2f37', '#874232'], stucco: ['#f2efe8', '#334250', '#e4ded2'] }[style];
+      const P = { glass: ['#5c7f93', '#20313d', '#7fa9bf'], office: ['#c9c2b4', '#2c3640', '#b5ad9d'], brick: ['#9c4f3c', '#2a2f37', '#874232'], stucco: ['#f2efe8', '#334250', '#e4ded2'], deco: ['#fbf8f2', '#2d6f78', '#efe9df'] }[style];
       g.fillStyle = P[0]; g.fillRect(0, 0, W, H);
       if (style === 'brick') { g.globalAlpha = .25; g.fillStyle = '#5a2a1f'; for (let y = 0; y < H; y += 8) for (let x = (y / 8) % 2 * 8; x < W; x += 16) g.fillRect(x, y, 15, 1); g.globalAlpha = 1; }
       speckle(g, W, H, 4000, [P[2], '#00000033'], .05, .2, 1, 3);
+      // grime streaks running down from the ledges
+      g.globalAlpha = .06; g.fillStyle = '#000'; for (let i = 0; i < 40; i++) g.fillRect(r() * W, r() * H, 1 + r() * 3, 20 + r() * 60); g.globalAlpha = 1;
+      if (style === 'deco') {
+        for (let fy = 0; fy < 8; fy++) { const y = fy * fh; g.fillStyle = '#00000026'; g.fillRect(0, y + fh * .74, W, 5); g.fillStyle = '#ffffff'; g.fillRect(0, y + fh * .72, W, 3); } // eyebrow ledges
+        for (let fx = 0; fx < 8; fx += 4) { g.fillStyle = '#ffffff'; g.fillRect(fx * cw - 4, 0, 8, H); g.fillStyle = '#0000002a'; g.fillRect(fx * cw + 4, 0, 5, H); } // fins
+      }
       for (let fy = 0; fy < 8; fy++) for (let fx = 0; fx < 8; fx++) {
-        const x = fx * cw, y = fy * fh;
-        if (style === 'glass') { g.fillStyle = P[1]; g.fillRect(x + 2, y + 3, cw - 4, fh - 6); const gr = g.createLinearGradient(x, y, x + cw, y + fh); gr.addColorStop(0, '#9cc7dd66'); gr.addColorStop(1, '#0000'); g.fillStyle = gr; g.fillRect(x + 2, y + 3, cw - 4, fh - 6); }
-        else { g.fillStyle = P[1]; g.fillRect(x + cw * .2, y + fh * .22, cw * .6, fh * .58); g.fillStyle = '#ffffff22'; g.fillRect(x + cw * .2, y + fh * .22, cw * .6, 3); g.fillStyle = '#00000044'; g.fillRect(x + cw * .16, y + fh * .8, cw * .68, 4); }
+        const [x, y, w, h] = win(fx, fy), i = fy * 8 + fx;
+        if (style === 'glass') { g.fillStyle = P[1]; g.fillRect(x, y, w, h); const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, '#9cc7dd66'); gr.addColorStop(1, '#0000'); g.fillStyle = gr; g.fillRect(x, y, w, h); g.fillStyle = '#ffffff18'; g.fillRect(x, y + h - 2, w, 2); continue; }
+        g.fillStyle = '#00000040'; g.fillRect(x - 2, y - 2, w + 4, h + 4); // frame shadow
+        g.fillStyle = style === 'deco' ? '#e9f3f2' : style === 'brick' ? '#d8d2c4' : '#ece8de'; g.fillRect(x - 1, y - 1, w + 2, h + 2); // frame
+        g.fillStyle = P[1]; g.fillRect(x + 1, y + 1, w - 2, h - 2);
+        if (curtain[i]) { g.fillStyle = curtain[i]; g.globalAlpha = .75; g.fillRect(x + 1, y + 1, w * .3, h - 2); g.fillRect(x + w * .7 - 1, y + 1, w * .3, h - 2); g.globalAlpha = 1; }
+        const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, '#bfe6ff40'); gr.addColorStop(.5, '#0000'); g.fillStyle = gr; g.fillRect(x + 1, y + 1, w - 2, h - 2);
+        g.fillStyle = style === 'deco' ? '#dfeeee' : '#d6d0c4'; // mullions
+        if (style === 'deco') { g.fillRect(x + w / 2 - 1, y, 2, h); } else { g.fillRect(x + w / 2 - 1, y, 2, h); g.fillRect(x, y + h * .4, w, 2); }
+        if (style !== 'deco') { g.fillStyle = '#00000055'; g.fillRect(x - 4, y + h + 1, w + 8, 4); g.fillStyle = '#e9e4da'; g.fillRect(x - 4, y + h, w + 8, 2); } // sill
+        if (ac[i] && style !== 'deco') { g.fillStyle = '#c7c9cc'; g.fillRect(x + w * .25, y + h + 5, w * .5, 10); g.fillStyle = '#7c8084'; for (let k = 0; k < 4; k++) g.fillRect(x + w * .28 + k * w * .11, y + h + 7, w * .06, 6); g.fillStyle = '#0000003a'; g.fillRect(x + w * .25, y + h + 15, w * .5, 3); }
+        if (style === 'stucco' && fy % 2 === 0 && fx % 2 === 0) { g.fillStyle = '#00000044'; g.fillRect(x - 6, y + h + 2, w + cw + 12, 5); g.strokeStyle = '#3a3a3a'; g.lineWidth = 1.5; g.strokeRect(x - 6, y + h * .55, w + cw + 12, h * .45 + 2); for (let k = 0; k < 10; k++) { const xx = x - 6 + k * (w + cw + 12) / 9; g.beginPath(); g.moveTo(xx, y + h * .55); g.lineTo(xx, y + h + 2); g.stroke(); } } // balconies
       }
     });
     const emi = tex(W, H, (g) => {
       g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
       for (let fy = 0; fy < 8; fy++) for (let fx = 0; fx < 8; fx++) {
-        if (!lit[fy * 8 + fx]) continue;
-        const x = fx * cw, y = fy * fh, warm = r();
-        g.fillStyle = warm < .6 ? '#ffd38a' : warm < .85 ? '#fff1c9' : '#9fd8ff';
+        const i = fy * 8 + fx; if (!lit[i]) continue;
+        const [x, y, w, h] = win(fx, fy), warm = r();
+        g.fillStyle = curtain[i] ? '#ffc070' : warm < .6 ? '#ffd38a' : warm < .85 ? '#fff1c9' : '#9fd8ff';
         g.globalAlpha = .55 + r() * .45;
-        if (style === 'glass') g.fillRect(x + 2, y + 3, cw - 4, fh - 6); else g.fillRect(x + cw * .2, y + fh * .22, cw * .6, fh * .58);
+        g.fillRect(x + 1, y + 1, w - 2, h - 2);
+        if (r() < .25) { g.globalAlpha = .7; g.fillStyle = '#000'; g.fillRect(x + w * (.2 + r() * .5), y + h * .35, w * .12, h * .65); } // someone at the window
       }
       g.globalAlpha = 1;
     });
     return { col, emi };
   };
-  T.facade = { glass: facade('glass'), office: facade('office'), brick: facade('brick'), stucco: facade('stucco') };
+  T.facade = { glass: facade('glass'), office: facade('office'), brick: facade('brick'), stucco: facade('stucco'), deco: facade('deco') };
   // shop fronts for the ground floor of downtown blocks
   T.shop = tex(512, 128, (g, w, h) => {
     g.fillStyle = '#2b2733'; g.fillRect(0, 0, w, h);
@@ -242,8 +262,8 @@ Z.particles = (THREE, scene, max, additive) => {
   geo.setAttribute('size', new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    uniforms: { scale: { value: 400 } },
-    vertexShader: 'attribute vec4 rgba; attribute float size; uniform float scale; varying vec4 vC; void main(){ vC=rgba; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=size*scale/max(-mv.z,0.5); gl_Position=projectionMatrix*mv; }',
+    uniforms: { scale: { value: 400 }, light: { value: 1 } },
+    vertexShader: 'attribute vec4 rgba; attribute float size; uniform float scale; uniform float light; varying vec4 vC; void main(){ vC=rgba; vec4 mv=modelViewMatrix*vec4(position,1.0); float z=-mv.z; vC.a*=clamp((z-0.6)/2.4,0.0,1.0); vC.rgb*=(rgba.r+rgba.g+rgba.b>2.4?1.0:light); gl_PointSize=min(size*scale/max(z,0.5),220.0); gl_Position=projectionMatrix*mv; }',
     fragmentShader: 'varying vec4 vC; void main(){ float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.05,d)*vC.a; if(a<0.01) discard; gl_FragColor=vec4(vC.rgb,a); }'
   });
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = additive ? 3 : 2; scene.add(pts);
