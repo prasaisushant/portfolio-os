@@ -8,16 +8,11 @@
 <link rel="icon" id="favicon" type="image/svg+xml" href="favicon.svg" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <meta name="theme-color" content="#1e1e1e" />
-<script src="https://cdn.tailwindcss.com"></script>
+<!-- CSP: keep in sync with data.js (websites → frame-src, skill logos → img-src, visitorIp.lookups → connect-src). The sha256 in script-src is the inline OS.start() script at the bottom; change that script and the hash must change too (see README). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bfMwtovd2U6Uw6DoPPbnDy3BTXB+N2nNgX3GYzfmVVE=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://cdn.simpleicons.org https://cdn.jsdelivr.net; media-src 'self' data: blob:; connect-src 'self' https://ipapi.co https://api.ipify.org; frame-src https://sushantprasai.com.np https://*.sushantprasai.com.np https://2klips.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
+<link rel="stylesheet" href="css/tailwind.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet" />
-<script>
-  tailwind.config = { theme: { extend: {
-    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'], mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'] },
-    colors: { base: '#1e1e1e', mantle: '#181818', crust: '#111111', surface: '#303030', overlay: '#7c7c7c', text: '#eaeaea', sub: '#c4c4c4',
-      mauve: '#3daee9', blue: '#6cb6ff', pink: '#e2a7c9', green: '#57d98b', peach: '#f5a25d', red: '#f06a5a', yellow: '#e8c468', teal: '#3fc9c9' }
-  } } };
-</script>
 <style>
   html, body { height: 100%; }
   body { overflow: hidden; background: #111111; color: #eaeaea; -webkit-font-smoothing: antialiased; }
