@@ -126,6 +126,7 @@ window.PORTFOLIO = {
     { id: 'experience', label: 'Experience',     sub: '~/Experience',     icon: '💼', color: '#6cb6ff' },
     { id: 'certs',      label: 'Certifications', sub: '~/Certifications', icon: '🎓', color: '#57d98b' },
     { id: 'skills',     label: 'Skills',         sub: '~/Skills',         icon: '🧰', color: '#3fc9c9' },
+    { id: 'home',       label: 'My Files',       sub: '~/ (yours)',       icon: '🗂️', color: '#e8c468' },
   ],
 
   /* ---------- skills ----------

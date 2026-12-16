@@ -21,6 +21,21 @@ OS.app({ id: 'terminal', title: 'foot — bash', icon: '⌨️', label: 'Termina
     // real Linux tree for the lessons (apps/linux-data.js); /home/<handle> is ~
     const LX = window.LINUX || { fs: {}, files: {}, cmds: {}, modules: [] }, HOME = '/home/' + P.handle;
     Object.entries(LX.fs).forEach(([k, v]) => dirs[k] = k === '/home' ? [P.handle + '/'] : v.ls || []);
+    // the visitor's own files (apps/userfs.js) are merged into ~ next to the read-only portfolio entries
+    const UF = OS.fs;
+    const userNode = d => UF && d.startsWith('~') ? UF.get(d) : null;
+    const dirOf = d => { const base = dirs[d], u = userNode(d), mine = u && u.type === 'dir' ? UF.list(d).map(n => UF.base(n.path) + (n.type === 'dir' ? '/' : '')) : null;
+      if (!base && !mine) return undefined; return [...(base || []), ...(mine || []).filter(x => !(base || []).includes(x))]; };
+    const shq = x => /[\s'"\\]/.test(x) ? x.replace(/([\s'"\\])/g, '\\$1') : x;
+    // split a command line like a shell: "quoted words", 'single', and back\ slashes
+    const tokens = line => { const out = []; let cur = '', q = null, any = false;
+      for (let i = 0; i < line.length; i++) { const ch = line[i];
+        if (q) { if (ch === q) q = null; else if (ch === '\\' && q === '"' && i + 1 < line.length) cur += line[++i]; else cur += ch; }
+        else if (ch === '"' || ch === "'") { q = ch; any = true; }
+        else if (ch === '\\' && i + 1 < line.length) { cur += line[++i]; any = true; }
+        else if (/\s/.test(ch)) { if (cur || any) out.push(cur); cur = ''; any = false; }
+        else cur += ch; }
+      if (cur || any) out.push(cur); return out; };
     const resolve = a => {
       if (a == null || a === '' || a === '.') return cwd;
       const hr = new RegExp('^' + HOME + '(?=/|$)'); a = a.replace(hr, '~');
@@ -89,9 +104,19 @@ ${c('overlay', 'Safe to experiment: nothing here touches a real system.')}`); };
       const i = M.indexOf(m);
       p(`${c('mauve', `🎓 ${i + 1}. ${esc(m.title)}`)}\n${esc(m.d)}\n\n${m.steps.map(([x, w], k) => `  ${c(LS.done[norm(x)] ? 'green' : 'overlay', LS.done[norm(x)] ? ' ✓' : String(k + 1).padStart(2))}  ${runLink(x)}${c('overlay', '  # ' + esc(w))}`).join('\n')}${M[i + 1] ? `\n\n${c('overlay', 'next module → ')}${runLink('learn ' + M[i + 1].id, M[i + 1].title)}` : `\n\n${c('green', 'Last module. You now know more Linux than most job descriptions ask for. 🐧')}`}`); };
     const project = id => D.projects.find(x => x.id === id);
+    // can the visitor write here? prints the error the way coreutils would if not
+    const writable = (f, cmd, arg, verb = 'cannot create', quiet) => {
+      if (!UF) { p(`${cmd}: file storage is not available in this browser`); return false; }
+      if (UF.canWrite(f) && f.startsWith('~/')) return true;
+      if (quiet && !f.startsWith('~')) { if (dirOf(f) || LX.files[f] || (dirOf(f.split('/').slice(0, -1).join('/') || '/') || []).some(x => x.replace(/\/$/, '') === f.split('/').pop())) { p(`${cmd}: ${verb} '${esc(arg)}': Permission denied`); tipBox('Only root can change system folders. Your own files live under ~ (try: cd ~/Documents).'); return false; } return true; }
+      p(`${cmd}: ${verb} '${esc(arg)}': Permission denied`);
+      tipBox(f.startsWith('~') ? 'That belongs to the portfolio, so it is read-only. Make your own files in ~/Documents, ~/Desktop or any new folder in ~.' : 'Only root can change system folders. Your own files live under ~ (try: cd ~/Documents).');
+      return false; };
+    const fsErr = (cmd, arg, e, verb) => { const m = { EEXIST: 'File exists', ENOENT: 'No such file or directory', ENOTDIR: 'Not a directory', EISDIR: 'Is a directory', EACCES: 'Permission denied', EINVAL: 'Invalid argument', ENOTEMPTY: 'Directory not empty', EQUOTA: 'No space left on device', EFBIG: 'File too large' }[e && e.code] || (e && e.message) || 'error';
+      api.p(`${cmd}: ${verb ? verb + ' ' : ''}'${esc(arg)}': ${m}`); api.scroll(); };
 
     const CMDS = {
-      help: () => p(`${c('yellow', 'Available commands')}\n${table([['go [page]', 'open an app: ' + Object.keys(OS.apps).join(', ')], ['about', 'who is this guy'], ['skills', 'list skill modules'], ['projects', 'kubectl get workloads'], ['certifications', 'kubectl get certificates'], ['experience', 'git log --career'], ['contacts', 'how to reach me'], ['websites', 'my other sites'], ['neofetch', 'system info (dog edition)'], ['learn', '🎓 hands-on Linux course (start here)'], ['cat linux-guide.md', 'every Linux command, folder and file to explore'], ['man [cmd]', 'lesson for a command: man ufw, man chmod…'], ['ls / cd / cat', 'browse ~/projects, or the real Linux tree: cd /etc'], ['echo [text]', 'print text'], ['pwd · whoami · date', 'the classics'], ['history · clear', 'Ctrl+L also clears'], ['eggs', '🥚 easter egg tracker (there are a lot)']], 20)}\n\n${c('overlay', 'Tab autocompletes · ↑↓ history · there are hidden commands 🐾')}`),
+      help: () => p(`${c('yellow', 'Available commands')}\n${table([['go [page]', 'open an app: ' + Object.keys(OS.apps).join(', ')], ['about', 'who is this guy'], ['skills', 'list skill modules'], ['projects', 'kubectl get workloads'], ['certifications', 'kubectl get certificates'], ['experience', 'git log --career'], ['contacts', 'how to reach me'], ['websites', 'my other sites'], ['neofetch', 'system info (dog edition)'], ['learn', '🎓 hands-on Linux course (start here)'], ['cat linux-guide.md', 'every Linux command, folder and file to explore'], ['man [cmd]', 'lesson for a command: man ufw, man chmod…'], ['ls / cd / cat', 'browse ~/projects, or the real Linux tree: cd /etc'], ['mkdir · touch · rm · mv · cp', 'your own files, saved in this browser (try cd ~/Documents)'], ['nano [file]', 'edit a text file in the Text Editor'], ['echo hi > note.txt', 'write text to a file (>> appends)'], ['upload [folder]', 'pick files from your computer or phone'], ['echo [text]', 'print text'], ['pwd · whoami · date', 'the classics'], ['history · clear', 'Ctrl+L also clears'], ['eggs', '🥚 easter egg tracker (there are a lot)']], 20)}\n\n${c('overlay', 'Tab autocompletes · ↑↓ history · there are hidden commands 🐾')}`),
       about: () => p(`${c('mauve', P.name)} — ${P.role}\n📍 ${P.location} · ${c('green', '● ' + P.status)}\n\n${P.summary}\n\n${c('overlay', 'Hobbies: F1 (box box), dogs, breaking staging so prod never breaks.')}`),
       skills: a => { const cats = [...new Set(D.skills.map(s => s.cat))]; const f = (a[0] || '').toLowerCase();
         p(cats.filter(k => !f || k.toLowerCase().includes(f)).map(k => `${c('yellow', k + '/')}\n  ${D.skills.filter(s => s.cat === k).map(s => s.name).join(c('overlay', ' · '))}`).join('\n') + `\n\n${c('overlay', D.skills.length + ' modules loaded · try `skills cloud` or `go stacksmash`')}`); },
@@ -100,25 +125,36 @@ ${c('overlay', 'Safe to experiment: nothing here touches a real system.')}`); };
       experience: () => p(D.experience.map((e, i) => `${c('yellow', 'commit ' + (0xa1b2c3 * (i + 7)).toString(16).slice(0, 7))}${i === 0 ? c('blue', ' (HEAD -> main)') : ''}\nAuthor: ${P.name}\nDate:   ${OS.fmtYM(e.start)} – ${OS.fmtYM(e.end)}\n\n    ${c('mauve', e.role)} @ ${e.company}\n${e.points.slice(0, 3).map(x => '    • ' + x).join('\n')}\n`).join('\n') + D.education.map(e => `${c('yellow', 'commit 0000000')} ${c('overlay', '(initial commit)')}\n    🎓 ${e.degree}, ${e.start}–${e.end}`).join('\n')),
       contacts: () => p(`✉️  <a class="underline text-blue" href="mailto:${P.email}">${P.email}</a>\n` + P.socials.map(s => `${s.icon}  <a class="underline text-blue" href="${s.url}" target="_blank" rel="noopener">${s.label}</a>`).join('\n')),
       websites: () => p(D.websites.map(s => `${s.icon}  <a class="underline text-blue" href="${s.url}" target="_blank" rel="noopener">${s.name}</a>  ${c('overlay', s.desc)}`).join('\n')),
-      go: a => { const t = (a[0] || '').toLowerCase(); const alias = { physics: 'stacksmash', f1: 'arcade', race: 'arcade', games: 'arcade', projects: 'files', '3d': 'rack', cv: 'resume', sites: 'sites', monitor: 'sysmon', btop: 'sysmon', about: 'welcome' };
+      go: a => { if (a[0] && UF) { const f = resolve(a[0]); if (userNode(f) && f !== '~') { UF.open(f); return p(c('overlay', `xdg-open ${esc(f)} ✓`)); } } const t = (a[0] || '').toLowerCase(); const alias = { physics: 'stacksmash', f1: 'arcade', race: 'arcade', games: 'arcade', projects: 'files', '3d': 'rack', cv: 'resume', sites: 'sites', monitor: 'sysmon', btop: 'sysmon', about: 'welcome' };
         const id = OS.apps[t] ? t : alias[t]; if (id) { OS.open(id, t === 'race' || t === 'f1' ? { game: 'race' } : {}); p(c('overlay', `xdg-open ${t} ✓`)); } else if (project(t)) { OS.open('files', { project: t }); p(c('overlay', `opening case study ${t} ✓`)); } else p(`usage: go [page]\npages: ${Object.keys(OS.apps).join(', ')}`); },
-      echo: a => p(esc(a.join(' '))), pwd: () => p(cwd.replace('~', '/home/' + P.handle)), whoami: () => p(`${user}  ${c('overlay', '(but this machine belongs to ' + P.name + ')')}${OS.visitor && OS.visitor.ip ? '\n' + c('overlay', 'connected from ') + c('yellow', esc(OS.visitor.ip)) + c('overlay', [OS.visitor.city, OS.visitor.country].filter(Boolean).length ? ' (' + esc([OS.visitor.city, OS.visitor.country].filter(Boolean).join(', ')) + ')' : '') : ''}`), date: () => p(new Date().toLocaleString('en-GB', { timeZone: P.timezone }) + ' ' + P.tzLabel),
+      echo: a => { const k = a.findIndex(x => x === '>' || x === '>>'); if (k < 0) return p(esc(a.join(' ')));
+        const text = a.slice(0, k).join(' ') + '\n', tgt = a[k + 1]; if (!tgt) return p('bash: syntax error near unexpected token `newline\'');
+        const f = resolve(tgt); if (!writable(f, 'echo', tgt)) return; const old = userNode(f);
+        if (old && old.type === 'dir') return p(`bash: ${esc(tgt)}: Is a directory`);
+        const prev = a[k] === '>>' && old ? (typeof old.data === 'string' ? Promise.resolve(old.data) : UF.readText(f)) : Promise.resolve('');
+        prev.then(t => UF.write(f, t + text)).catch(e => fsErr('bash', tgt, e)); }, pwd: () => p(cwd.replace('~', '/home/' + P.handle)), whoami: () => p(`${user}  ${c('overlay', '(but this machine belongs to ' + P.name + ')')}${OS.visitor && OS.visitor.ip ? '\n' + c('overlay', 'connected from ') + c('yellow', esc(OS.visitor.ip)) + c('overlay', [OS.visitor.city, OS.visitor.country].filter(Boolean).length ? ' (' + esc([OS.visitor.city, OS.visitor.country].filter(Boolean).join(', ')) + ')' : '') : ''}`), date: () => p(new Date().toLocaleString('en-GB', { timeZone: P.timezone }) + ' ' + P.tzLabel),
       history: () => p(hist.map((h, i) => `  ${String(i + 1).padStart(3)}  ${esc(h)}`).join('\n')),
       clear: () => { out.innerHTML = ''; },
-      ls: a => { const tgt = a.filter(x => !x.startsWith('-'))[0], d = resolve(tgt); const L = dirs[d]; if (!L) return p(`ls: cannot access '${esc(tgt || d)}': No such file or directory`);
+      ls: a => { const tgt = a.filter(x => !x.startsWith('-'))[0], d = resolve(tgt); const L = dirOf(d); if (!L) return p(`ls: cannot access '${esc(tgt || d)}': No such file or directory`);
         if ((LX.fs[d] || {}).locked) return p(`ls: cannot open directory '${esc(tgt || d)}': Permission denied\n${c('overlay', 'only root may look in here (try it with sudo on a real box)')}`);
         const fl = a.filter(x => x.startsWith('-')).join(''), all = fl.includes('a'), long = fl.includes('l'), sys = !d.startsWith('~');
         const items = L.filter(x => all || !x.startsWith('.'));
-        if (!long) return p(items.map(x => x.endsWith('/') ? c('blue', x) : x.startsWith('.') ? c('overlay', x) : x).join('  ') || c('overlay', '(empty)'));
+        if (!long) return p(items.map(x => x.endsWith('/') ? c('blue', esc(x)) : x.startsWith('.') ? c('overlay', esc(x)) : esc(x)).join('  ') || c('overlay', '(empty)'));
         const own = sys ? 'root     root    ' : 'guest    guest   ';
-        p(`total ${items.length * 4}\n` + items.map(x => { const dir = x.endsWith('/'), sec = /shadow|sudoers|\.secrets|_key$/.test(x);
+        const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], stamp = t => { const D2 = new Date(t); return `${MON[D2.getMonth()]} ${String(D2.getDate()).padStart(2)} ${String(D2.getHours()).padStart(2, '0')}:${String(D2.getMinutes()).padStart(2, '0')}`; };
+        p(`total ${items.length * 4}\n` + items.map(x => { const dir = x.endsWith('/'), sec = /shadow|sudoers|\.secrets|_key$/.test(x), un = !sys && userNode(d === '~' ? '~/' + x.replace(/\/$/, '') : d + '/' + x.replace(/\/$/, ''));
+          if (un && !(dirs[d] || []).includes(x)) return `${dir ? 'drwxr-xr-x' : '-rw-r--r--'} ${dir ? 2 : 1} guest    guest   ${String(dir ? 4096 : un.size || 0).padStart(8)} ${stamp(un.mtime)} ${dir ? c('blue', esc(x)) : esc(x)}`;
           return `${dir ? 'drwxr-xr-x' : sec ? '-rw-r-----' : x.endsWith('.sh') ? '-rwxr-xr-x' : '-rw-r--r--'} ${dir ? 2 : 1} ${own}${String(dir ? 4096 : 120 + (x.length * 97) % 4000).padStart(5)} Dec 14 07:00 ${dir ? c('blue', x) : x}`; }).join('\n'));
         if (!LS.seenLs) { LS.seenLs = 1; save(); tipBox('drwxr-xr-x = d (directory) + rwx for owner, r-x for group, r-x for others. Then: links, owner, group, size, date, name. See: man chmod'); } },
       cd: a => { if (!a[0] || a[0] === '~') { cwd = '~'; return; } if (a[0] === '-') { const o = LS.prev || '~'; LS.prev = cwd; cwd = o; return p(cwd.replace('~', HOME)); } const d = resolve(a[0]);
-        if (dirs[d] && (LX.fs[d] || {}).locked) return p(`bash: cd: ${esc(a[0])}: Permission denied`) || tipBox(LX.fs[d].d);
-        if (dirs[d]) { LS.prev = cwd; cwd = d; lesson(d); } else if ((dirs[d.split('/').slice(0, -1).join('/')] || []).includes(d.split('/').pop())) p(`bash: cd: ${esc(a[0])}: Not a directory`); else p(`bash: cd: ${esc(a[0])}: No such file or directory`); },
+        if (dirOf(d) && (LX.fs[d] || {}).locked) return p(`bash: cd: ${esc(a[0])}: Permission denied`) || tipBox(LX.fs[d].d);
+        if (dirOf(d)) { LS.prev = cwd; cwd = d; lesson(d); } else if ((dirOf(d.split('/').slice(0, -1).join('/')) || []).includes(d.split('/').pop())) p(`bash: cd: ${esc(a[0])}: Not a directory`); else p(`bash: cd: ${esc(a[0])}: No such file or directory`); },
       cat: a => { const f = resolve(a[0] || ''); const m = f.match(/^~\/projects\/([^/]+)\/(README\.md|architecture\.txt|stack\.txt)$/);
         if (m && project(m[1])) { const x = project(m[1]); return p(m[2] === 'README.md' ? `${c('mauve', '# ' + x.name)}\n\n${x.description}\n\n${x.highlights.map(h => c('green', '✓ ') + h).join('\n')}${x.links.live ? `\n\n▶ <a class="underline text-blue" href="${x.links.live}" target="_blank" rel="noopener">${x.links.live}</a>` : ''}` : m[2] === 'stack.txt' ? x.stack.join('\n') : x.arch.map(([l, i]) => `${i} ${l}`).join(c('overlay', '\n   │\n   ▼\n'))); }
+        const un = userNode(f);
+        if (un && un.type === 'file') { if (typeof un.data === 'string') return p(esc(un.data.replace(/\n$/, '')) || c('overlay', '(empty file)'));
+          if (UF.isText(un)) { UF.readText(f).then(t => { api.p(esc(t.replace(/\n$/, ''))); api.scroll(); }); return; }
+          return p(`${c('overlay', `cat: ${esc(a[0])}: binary file (${esc(un.mime || 'data')}, ${UF.fmtSize(un.size || 0)}) · `)}${runLink('open ' + shq(f))}`); }
         if (f === '~/resume.md') { p(c('overlay', 'opening Resume.pdf…')); return OS.open('resume'); }
         if (f === '~/contact.txt') return CMDS.contacts();
         if (f === '~/linux-guide.md') return guide();
@@ -126,8 +162,8 @@ ${c('overlay', 'Safe to experiment: nothing here touches a real system.')}`); };
         if (f === '~/.secrets') return p(`${c('red', 'Permission denied.')} ${c('overlay', 'Secrets live in a vault, not in ~. Least privilege 🛡️')}`);
         if (f === '/etc/shadow' || a[0] === '/etc/shadow') { p(c('red', 'cat: /etc/shadow: Permission denied') + '\n' + c('overlay', 'nice try. this incident has been reported to Kubi. 🐕')); return tipBox(LX.files['/etc/shadow'] ? LX.files['/etc/shadow'].d : ''); }
         const F = LX.files[f]; if (F) { if (F.locked) { p(c('red', `cat: ${esc(a[0])}: Permission denied`)); return tipBox(F.d); } p(esc(F.c)); return tipBox(F.d); }
-        if (dirs[f]) return p(`cat: ${esc(a[0])}: Is a directory ${c('overlay', '· try ')}${runLink('cd ' + a[0])}`);
-        if (!f.startsWith('~') && (dirs[f.split('/').slice(0, -1).join('/') || '/'] || []).includes(f.split('/').pop())) return p(c('overlay', `(${esc(f)} exists on a real system; this demo has no sample of it yet)`));
+        if (dirOf(f)) return p(`cat: ${esc(a[0])}: Is a directory ${c('overlay', '· try ')}${runLink('cd ' + a[0])}`);
+        if (!f.startsWith('~') && (dirOf(f.split('/').slice(0, -1).join('/') || '/') || []).includes(f.split('/').pop())) return p(c('overlay', `(${esc(f)} exists on a real system; this demo has no sample of it yet)`));
         p(`cat: ${esc(a[0] || '')}: No such file or directory`); },
       neofetch: a => { const art = a.includes('--pup') ? PUP : DOG; const exp = (Date.now() - new Date(D.experience.map(e => e.start).sort()[0] + '-01')) / 3.15576e10;
         const info = [`${c('mauve', user)}@${c('blue', host)}`, '─────────────────────', `${c('blue', 'OS')}: HumanOS (Arch btw) x86_64`, `${c('blue', 'Host')}: ${P.location} 🇳🇵`, `${c('blue', 'Kernel')}: 6.12-cis-hardened (score 83)`, `${c('blue', 'Uptime')}: ${exp.toFixed(1)} years in prod`, `${c('blue', 'Packages')}: ${D.skills.length} skills · ${D.certs.length} certs`, `${c('blue', 'Shell')}: bash (caffeinated)`, `${c('blue', 'WM')}: Hyprland`, `${c('blue', 'CPU')}: Powered by Momo & Chaos @ 4.20GHz`, `${c('blue', 'Pet')}: Kubi the shiba (sudoer)`, `${c('blue', 'Hobby')}: F1 🏎️`, '', '<span class="bg-red"> </span><span class="bg-peach"> </span><span class="bg-yellow"> </span><span class="bg-green"> </span><span class="bg-blue"> </span><span class="bg-mauve"> </span><span class="bg-pink"> </span>'];
@@ -147,6 +183,33 @@ ${c('overlay', 'Safe to experiment: nothing here touches a real system.')}`); };
         else p('try: kubectl get pods'); },
       terraform: a => p(a[0] === 'destroy' ? `${c('red', 'Plan: 0 to add, 0 to change, ∞ to destroy.')}\n\nDo you really want to destroy all resources?\n  Enter a value: ${c('green', 'no')} ${c('overlay', '(Kubi answered for you)')}` : `Terraform v1.9 · try \`terraform destroy\` (it's safe here)`),
       box: a => { if (a[0] === 'box') { p(c('red', '📻 Box box! Box box! Pitting for fresh tyres…')); setTimeout(() => OS.open('arcade', { game: 'race' }), 600); } else p('box: did you mean `box box`?'); },
+      mkdir: a => { if (a.includes('--help')) return manPage('mkdir'); const fl = a.filter(x => x.startsWith('-')).join(''), names = a.filter(x => !x.startsWith('-'));
+        if (!names.length) return p('mkdir: missing operand');
+        names.forEach(n => { const f = resolve(n); if (!writable(f, 'mkdir', n, 'cannot create directory')) return; UF.mkdir(f, { parents: fl.includes('p') }).catch(e => fsErr('mkdir', n, e, 'cannot create directory')); }); },
+      touch: a => { const names = a.filter(x => !x.startsWith('-')); if (!names.length) return p('touch: missing file operand');
+        names.forEach(n => { const f = resolve(n); if (!writable(f, 'touch', n, 'cannot touch')) return; UF.touch(f).catch(e => fsErr('touch', n, e, 'cannot touch')); }); },
+      rm: a => { if (a.includes('--help')) return manPage('mkdir'); const fl = a.filter(x => x.startsWith('-')).join(''), names = a.filter(x => !x.startsWith('-')), rec = /r|R/.test(fl), force = fl.includes('f');
+        if (!names.length) return p('rm: missing operand');
+        names.forEach(n => { const f = resolve(n), u = userNode(f);
+          if (f === '~') return p(`rm: refusing to remove home directory '${esc(n)}'`);
+          if (!u) { if (!writable(f, 'rm', n, 'cannot remove', true)) return; return force ? null : p(`rm: cannot remove '${esc(n)}': No such file or directory`); }
+          if (u.type === 'dir' && !rec) return p(`rm: cannot remove '${esc(n)}': Is a directory ${c('overlay', '· use rm -r')}`);
+          UF.remove(f).catch(e => fsErr('rm', n, e, 'cannot remove')); }); },
+      rmdir: a => { const names = a.filter(x => !x.startsWith('-')); if (!names.length) return p('rmdir: missing operand');
+        names.forEach(n => { const f = resolve(n), u = userNode(f); if (!u) { if (!writable(f, 'rmdir', n, 'failed to remove', true)) return; return p(`rmdir: failed to remove '${esc(n)}': No such file or directory`); }
+          if (u.type !== 'dir') return p(`rmdir: failed to remove '${esc(n)}': Not a directory`); UF.remove(f, { recursive: false }).catch(e => fsErr('rmdir', n, e, 'failed to remove')); }); },
+      mv: a => { const x = a.filter(y => !y.startsWith('-')); if (x.length < 2) return p(`mv: missing ${x.length ? 'destination' : ''} file operand`);
+        const dst = resolve(x[x.length - 1]); if (!writable(dst, 'mv', x[x.length - 1], 'cannot move to')) return;
+        x.slice(0, -1).forEach(n => { const f = resolve(n); if (!userNode(f)) return p(`mv: cannot stat '${esc(n)}': ${dirOf(f) || LX.files[f] ? 'Permission denied (read-only)' : 'No such file or directory'}`); UF.move(f, dst).catch(e => fsErr('mv', n, e, 'cannot move')); }); },
+      cp: a => { const fl = a.filter(y => y.startsWith('-')).join(''), x = a.filter(y => !y.startsWith('-')); if (x.length < 2) return p(`cp: missing ${x.length ? 'destination' : ''} file operand`);
+        const dst = resolve(x[x.length - 1]); if (!writable(dst, 'cp', x[x.length - 1], 'cannot create')) return;
+        x.slice(0, -1).forEach(n => { const f = resolve(n), u = userNode(f); if (!u) return p(`cp: cannot stat '${esc(n)}': No such file or directory`);
+          if (u.type === 'dir' && !/r|R/.test(fl)) return p(`cp: -r not specified; omitting directory '${esc(n)}'`); UF.copy(f, dst).catch(e => fsErr('cp', n, e, 'cannot copy')); }); },
+      nano: a => { const n = a.filter(x => !x.startsWith('-'))[0]; if (!n) { OS.open('editor', { blank: true }); return p(c('overlay', 'opened the Text Editor')); }
+        const f = resolve(n); if (userNode(f) && userNode(f).type === 'dir') return p(`nano: ${esc(n)}: Is a directory`);
+        if (!userNode(f) && !writable(f, 'nano', n, 'cannot open')) return; OS.open('editor', { path: f }); p(c('overlay', `editing ${esc(f)} in the Text Editor · Ctrl+S saves`)); },
+      upload: a => { const d = resolve(a[0] || '.'), u = userNode(d); if (!u || u.type !== 'dir' || !UF.canWrite(UF.join(d, 'x'))) return p(`upload: ${esc(a[0] || d)}: not one of your folders ${c('overlay', '· try ')}${runLink('upload ~/Downloads')}`);
+        p(c('overlay', 'choose files to upload…')); UF.upload(d).then(done => { if (done.length) { api.p(c('green', `saved ${done.length} file${done.length > 1 ? 's' : ''} to ${esc(d)}`) + '\n' + done.map(x => '  ' + esc(UF.base(x))).join('\n')); api.scroll(); } }); },
       ll: a => CMDS.ls(['-la', ...a]), la: a => CMDS.ls(['-a', ...a]),
       learn: a => learn(a),
       man: a => { if (!a[0]) return p('What manual page do you want?\nFor example, try \'man man\'. Or start the course: ' + runLink('learn')); if (!manPage(a[0].toLowerCase())) p(`No manual entry for ${esc(a[0])} ${c('overlay', '· lessons exist for: ')}${Object.keys(LX.cmds).map(k => k.replace(/_$/, '')).sort().map(k => runLink('man ' + k, k)).join(' ')}`); },
@@ -157,7 +220,7 @@ ${c('overlay', 'Safe to experiment: nothing here touches a real system.')}`); };
     };
     const api = { p: html => { const ln = inp && inp.isConnected && inp.closest('div'); if (ln && ln.parentNode === out) ln.insertAdjacentHTML('beforebegin', `<pre>${html}</pre>`); else p(html); }, c, esc, link: x => runLink(x), run: x => run(x, true), scroll: () => { out.scrollTop = out.scrollHeight; } };
     Object.entries(OS.termCmds || {}).forEach(([k, f]) => { if (!CMDS[k]) CMDS[k] = a => f(a, api); });
-    const ALIAS = { tldr: 'man', info: 'man', htop: 'top', w: 'who', last: 'who', mtr: 'traceroute', head: 'tail', more: 'less', touch: 'mkdir', cp: 'mkdir', mv: 'mkdir', rm: 'mkdir', adduser: 'useradd', usermod: 'useradd', userdel: 'useradd', type: 'which', 'fail2ban-client': 'fail2ban', netstat: 'ss', ifconfig: 'ip', umount: 'mount', findmnt: 'mount', certs: 'certifications', contact: 'contacts', open: 'go', cls: 'clear', 'neofetch --pup': 'neofetch' };
+    const ALIAS = { tldr: 'man', info: 'man', htop: 'top', w: 'who', last: 'who', mtr: 'traceroute', head: 'tail', more: 'less', edit: 'nano', vi: 'nano', gedit: 'nano', code: 'nano', 'xdg-open': 'go', adduser: 'useradd', usermod: 'useradd', userdel: 'useradd', type: 'which', 'fail2ban-client': 'fail2ban', netstat: 'ss', ifconfig: 'ip', umount: 'mount', findmnt: 'mount', certs: 'certifications', contact: 'contacts', open: 'go', cls: 'clear', 'neofetch --pup': 'neofetch' };
     Object.keys(D.commands || {}).forEach(k => { if (!CMDS[k]) CMDS[k] = () => p(D.commands[k].split('\n').map(l => l.startsWith('#') ? c('mauve', esc(l)) : esc(l)).join('\n')); });
 
     const run = (raw, inner) => {
@@ -166,7 +229,7 @@ ${c('overlay', 'Safe to experiment: nothing here touches a real system.')}`); };
       if (trap === 'vim') { if (/^:(q!?|wq!?|x)$/.test(s)) { trap = null; p(c('green', 'you escaped vim. put that on your resume. 🎉')); } else p(c('overlay', 'E37: still in vim. try :q')); return; }
       for (const [rx, fn] of (OS.termRaw || [])) if (rx.test(s) && fn(api, s) !== false) return;
       if (s === 'rm -rf /' || s === 'rm -rf /*') return p(`rm: it is dangerous to operate recursively on '/'\n${c('overlay', 'hint: real chaos engineers use sudo')}`);
-      const [cmd0, ...args] = s.split(/\s+/), cmd = (ALIAS[cmd0] || cmd0).toLowerCase();
+      const [cmd0, ...args] = tokens(s), cmd = (ALIAS[cmd0] || cmd0).toLowerCase();
       if (args.includes('--help') && lxCmd(cmd)) return manPage(cmd);
       if (cmd0 === 'rm' && /-r/.test(args.join(' ')) && /(^|\s)\/(\s|$)/.test(args.join(' '))) return CMDS.sudo(['rm', '-rf', '/']);
       if (CMDS[cmd] && !(cmd === 'ssh' && lxCmd('ssh') && !args.length)) { try { CMDS[cmd](args); } catch (e) { p(c('red', 'segfault (core dumped). Kubi is investigating.')); console.error(e); } }
@@ -177,14 +240,15 @@ ${c('overlay', 'Safe to experiment: nothing here touches a real system.')}`); };
     const lcp = L => L.reduce((a, b) => { let k = 0; while (k < a.length && a[k] === b[k]) k++; return a.slice(0, k); });
     // returns { value, list } — value = new input text, list = candidates to print when ambiguous
     const complete = v => {
-      const parts = v.split(' '), last = parts.pop(), cmd = parts[0];
+      const parts = ['']; for (let i = 0; i < v.length; i++) { if (v[i] === '\\' && i + 1 < v.length) parts[parts.length - 1] += v[i] + v[++i]; else if (v[i] === ' ') parts.push(''); else parts[parts.length - 1] += v[i]; }
+      const last = parts.pop(), cmd = parts[0];
       let pool, prefix = '', base = last;
       if (!parts.length) pool = [...new Set([...Object.keys(CMDS), ...Object.keys(ALIAS), ...Object.keys(LX.cmds).filter(k => !k.endsWith('_'))])].map(k => k + ' ');
       else if (cmd === 'man' || cmd === 'tldr') pool = Object.keys(LX.cmds).map(k => k.replace(/_$/, ''));
       else if (cmd === 'learn') pool = [...LX.modules.map(x => x.id), 'off', 'on', 'reset'];
-      else if (cmd === 'go' || cmd === 'open') pool = [...Object.keys(OS.apps), ...D.projects.map(x => x.id)];
+      else if ((cmd === 'go' || cmd === 'open') && !last.includes('/')) pool = [...Object.keys(OS.apps), ...D.projects.map(x => x.id)];
       else { const k = last.lastIndexOf('/'); prefix = k >= 0 ? last.slice(0, k + 1) : ''; base = last.slice(k + 1);
-        pool = (dirs[resolve(prefix || '.')] || []).filter(e => cmd !== 'cd' || e.endsWith('/')); if (!base.startsWith('.')) pool = pool.filter(e => !e.startsWith('.')); }
+        pool = (dirOf(resolve(prefix.replace(/\\(.)/g, '$1') || '.')) || []).map(shq).filter(e => cmd !== 'cd' || e.endsWith('/')); if (!base.startsWith('.')) pool = pool.filter(e => !e.startsWith('.')); }
       pool = [...new Set(pool)]; const m = pool.filter(e => e.startsWith(base)).sort();
       if (!m.length) return { value: v };
       const join = t => [...parts, prefix + t].join(' ');

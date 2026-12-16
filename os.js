@@ -68,7 +68,7 @@ OS.open = (id, args = {}) => {
   OS.hooks.open.forEach(f => f(id));
   return el;
 };
-OS.close = id => { const w = OS.wins[id]; if (!w) return; w.dispatchEvent(new Event('close')); w.remove(); delete OS.wins[id]; renderDock(); OS.log(`closed ${esc(OS.apps[id].title)}`); };
+OS.close = (id, force) => { const w = OS.wins[id]; if (!w) return; if (!force && OS.apps[id].beforeClose && OS.apps[id].beforeClose(w) === false) return; w.dispatchEvent(new Event('close')); w.remove(); delete OS.wins[id]; renderDock(); OS.log(`closed ${esc(OS.apps[id].title)}`); };
 OS.focus = el => { Object.values(OS.wins).forEach(w => w.classList.remove('active')); el.classList.add('active'); el.style.zIndex = ++OS.z; };
 OS.isActive = id => OS.wins[id] && OS.wins[id].classList.contains('active') && !OS.wins[id].classList.contains('min');
 /* ---------- edge snapping (left / right half, like a real WM) ---------- */
@@ -155,13 +155,17 @@ function renderIcons() {
   const L = appList().filter(a => a.desktop);
   const F = OS.D.folders || [];
   const folderArgs = f => ` data-open="files" data-args='{"place":"${f.id}"}'`;
-  const R = $('desk').getBoundingClientRect(), slots = iconSlots(F.length + L.length, R), saved = readIconPos(); let n = 0;
+  const U = OS.fs ? OS.fs.list('~/Desktop') : [];
+  const R = $('desk').getBoundingClientRect(), slots = iconSlots(F.length + L.length + U.length, R), saved = readIconPos(); let n = 0;
   const dicon = (key, attrs, ico, label, sub, color) => {
     const slot = slots[n++], p = saved[key] || slot;
-    return `<button class="dicon" data-icon="${key}"${attrs} style="left:${p.x}px;top:${p.y}px"><div class="ico" style="background:linear-gradient(135deg,${color},#2563a6)">${ico}</div><div class="lbl">${esc(label || '')}</div><div class="sub">${esc(sub || '')}</div></button>`;
+    return `<button class="dicon" data-icon="${esc(key)}"${attrs} style="left:${p.x}px;top:${p.y}px"><div class="ico" style="background:${color.startsWith('url') ? color + ' center/cover' : `linear-gradient(135deg,${color},#2563a6)`}">${ico}</div><div class="lbl">${esc(label || '')}</div><div class="sub">${esc(sub || '')}</div></button>`;
   };
+  const userIcon = u => { const img = OS.fs.isImage(u) && u.size < 8e6 ? OS.fs.url(u.path) : null;
+    return dicon(`user:${u.path}`, ` data-upath="${esc(u.path)}"`, img ? '' : OS.fs.icon(u), OS.fs.base(u.path), u.type === 'dir' ? 'folder' : OS.fs.fmtSize(u.size || 0), img ? `url("${img}")` : u.type === 'dir' ? '#e8c468' : '#7c7c7c'); };
   $('desktop-icons').innerHTML = F.map(f => dicon(`folder:${f.id}`, folderArgs(f), f.icon, f.label, f.sub, f.color)).join('')
-    + L.map(a => dicon(`app:${a.id}`, ` data-open="${a.id}"`, a.icon, a.label || a.title, a.sub, a.color)).join('');
+    + L.map(a => dicon(`app:${a.id}`, ` data-open="${a.id}"`, a.icon, a.label || a.title, a.sub, a.color)).join('')
+    + U.map(userIcon).join('');
   $('appgrid').innerHTML = F.map(f => `<button class="text-center w-16"${folderArgs(f)}><div class="w-14 h-14 mx-auto rounded-2xl grid place-items-center text-2xl shadow-lg" style="background:linear-gradient(135deg,${f.color},#2563a6)">${f.icon}</div><div class="mt-1.5 text-[11px] font-semibold drop-shadow truncate">${f.label}</div></button>`).join('')
     + appList().filter(a => a.desktop || a.phone).map(a => `<button class="text-center w-16" data-open="${a.id}"><div class="w-14 h-14 mx-auto rounded-2xl grid place-items-center text-2xl shadow-lg" style="background:linear-gradient(135deg,${a.color},#2563a6)">${a.icon}</div><div class="mt-1.5 text-[11px] font-semibold drop-shadow truncate">${a.label || a.title}</div></button>`).join('');
   makeIconsDraggable();
@@ -171,6 +175,7 @@ function renderDock() {
     + `<div class="w-px h-9 bg-surface mx-1 self-center"></div><button class="dock-btn" data-trash><span>🗑️</span><span class="tip">Trash</span></button>`;
 }
 document.addEventListener('click', e => {
+  const u = e.target.closest('[data-upath]'); if (u) { OS.fs.open(u.dataset.upath); return; }
   const o = e.target.closest('[data-open]'); if (o) { OS.open(o.dataset.open, o.dataset.args ? JSON.parse(o.dataset.args) : {}); return; }
   const d = e.target.closest('[data-dock]'); if (d) { const w = OS.wins[d.dataset.dock]; if (w && OS.isActive(d.dataset.dock)) { w.classList.add('min'); renderDock(); } else OS.open(d.dataset.dock); return; }
   if (e.target.closest('[data-trash]')) OS.open('files', { place: 'trash' });
@@ -284,15 +289,22 @@ OS.launcher = openLauncher;
 /* ---------- desktop right-click menu ---------- */
 $('desk').addEventListener('contextmenu', e => {
   if (e.target.closest('.win') || isMobile()) return; e.preventDefault();
-  const M = $('ctxmenu'); const items = [['📁', 'New folder', () => OS.notify('nautilus', 'mkdir: cannot create "New Folder (37)": you already have 36 of those.', '📁')],
+  const ui = e.target.closest('[data-upath]'), up = ui && ui.dataset.upath, un = up && OS.fs.get(up);
+  const M = $('ctxmenu'); const items = un ? [['📂', 'Open', () => OS.fs.open(up)], ['✏️', 'Rename', () => OS.fs.rename(up)],
+    ...(un.type === 'file' ? [['⬇️', 'Download', () => OS.fs.download(up)]] : []), ...(OS.fs.isImage(un) ? [['🎨', 'Set as wallpaper', () => OS.setWall('file:' + up)]] : []), ['🗑️', 'Delete', () => OS.fs.trash(up)]]
+  : [['📁', 'New folder', () => OS.fs.newFolder('~/Desktop')], ['📝', 'New text file', () => OS.fs.newFile('~/Desktop')], ['⬆️', 'Upload files here', () => OS.fs.upload('~/Desktop')],
     ['⌨️', 'Open terminal here', () => OS.open('terminal')], ['🎨', 'Change wallpaper', () => OS.open('wallpaper')], ['🪟', 'Tile windows', OS.tile],
     ['🔄', 'Refresh', () => document.querySelectorAll('.dicon .ico').forEach(i => i.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 600 }))],
     ['📐', 'Reset icon positions', () => { writeIconPos({}); renderIcons(); OS.notify('xfce4-desktop', 'Icons reset to auto-arrange.', '📐'); }],
     ['⚡', OS.chaos ? 'Stop chaos' : 'Start chaos', () => OS.setChaos(!OS.chaos)], ['🐕', 'Pet Kubi', () => petKubi(innerWidth - 60, innerHeight - 120, 6)]];
   M.innerHTML = items.map(([i, l], k) => `<button class="menu-item" data-k="${k}"><span>${i}</span>${l}</button>`).join('');
   M.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { M.classList.add('hidden'); items[b.dataset.k][2](); });
-  M.style.left = Math.min(e.clientX, innerWidth - 220) + 'px'; M.style.top = Math.min(e.clientY, innerHeight - 300) + 'px'; M.classList.remove('hidden');
+  M.style.left = Math.min(e.clientX, innerWidth - 220) + 'px'; M.style.top = Math.max(8, Math.min(e.clientY, innerHeight - items.length * 34 - 16)) + 'px'; M.classList.remove('hidden');
 });
+/* drop files from your computer onto the desktop → saved to ~/Desktop */
+$('desk').addEventListener('dragover', e => { if (OS.fs && [...(e.dataTransfer.types || [])].includes('Files') && !e.target.closest('.win')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+$('desk').addEventListener('drop', e => { if (!OS.fs || e.target.closest('.win') || !e.dataTransfer.files.length) return; e.preventDefault();
+  OS.fs.importFiles('~/Desktop', e.dataTransfer.files).then(d => d.length && OS.notify('Files', `Saved ${d.length} file${d.length > 1 ? 's' : ''} to your Desktop`, '📥')).catch(err => OS.notify('Files', OS.fs.explain(err), '⚠️')); });
 $('desk').addEventListener('dblclick', e => { if (e.target.closest('.win,.dicon,#helper,#journal')) return; const vis = Object.values(OS.wins).filter(w => !w.classList.contains('min')); vis.forEach(w => w.classList.add('min')); renderDock(); if (vis.length) OS.notify('hyprland', 'Show desktop. Double-click again? Nothing to bring back, they\'re in the dock.', '🖥️'); });
 
 /* ---------- Kubi: the SysAdmin pup (original art) ---------- */
@@ -382,7 +394,15 @@ OS.hooks.open.push(id => { if (id === 'arcade') { OS.favicon('🏎️'); setTime
 
 /* ---------- wallpapers ---------- */
 OS.walls = [['wp-night', 'Neon Night', 'cyber city'], ['wp-sakura', 'Sakura Dusk', 'anime sunset'], ['wp-race', 'Night Race', 'under the lights'], ['wp-grid', 'Retrowave', 'synth grid'], ['wp-himal', 'Himalaya', 'home ridge']];
-OS.setWall = c => { $('wall').className = c; try { localStorage.setItem('wall', c); } catch (e) {} OS.log(`wallpaper → ${c}`); };
+// c is a CSS class from OS.walls, or "file:<path>" for a picture the visitor uploaded (apps/userfs.js)
+const applyWall = c => {
+  const W = $('wall');
+  if (c && c.startsWith('file:')) { const u = OS.fs && OS.fs.isImage(OS.fs.get(c.slice(5))) && OS.fs.url(c.slice(5)); if (!u) return false; W.className = 'wp-custom'; W.style.backgroundImage = `url("${u}")`; }
+  else { if (!c || !OS.walls.some(w => w[0] === c)) return false; W.className = c; W.style.backgroundImage = ''; }
+  W.dataset.wall = c; return true;
+};
+OS.setWall = c => { if (!applyWall(c)) return false; try { localStorage.setItem('wall', c); } catch (e) {} OS.log(`wallpaper → ${esc(c.startsWith('file:') ? OS.fs.base(c.slice(5)) : c)}`); return true; };
+OS.currentWall = () => $('wall').dataset.wall || 'wp-night';
 
 /* ---------- phone shell + boot ---------- */
 const applyMode = () => document.body.classList.toggle('mobile', isMobile());
@@ -392,7 +412,7 @@ addEventListener('resize', () => {
 });
 $('homeBtn').onclick = () => { Object.values(OS.wins).forEach(w => w.classList.add('min')); renderDock(); };
 function showLock() {
-  const L = $('lock'); L.style.display = 'flex'; L.className = $('wall').className + ' text-center'; L.style.position = 'fixed';
+  const L = $('lock'); L.style.display = 'flex'; L.className = $('wall').className + ' text-center'; L.style.backgroundImage = $('wall').style.backgroundImage; L.style.position = 'fixed';
   $('lockNotes').innerHTML = [['📻 Pit Wall', 'now', 'Box box. Your recruiter is waiting on lap 1.'], ['🐕 Kubi', '1m', 'Woof. Swipe up, I\'ll show you around.']].map(([a, t, b]) => `<div class="glass rounded-2xl p-3 text-left text-[13px]"><b>${a}</b> · ${t}<br/>${b}</div>`).join('');
   let sy = null;
   L.onpointerdown = e => sy = e.clientY;
@@ -401,7 +421,13 @@ function showLock() {
 }
 OS.start = () => {
   applyMode(); renderIcons(); renderDock(); renderWS(); paintHelper(); paintCoffee(); tick();
-  try { const w = localStorage.getItem('wall'); if (w) $('wall').className = w; } catch (e) {}
+  let saved = null; try { saved = localStorage.getItem('wall'); } catch (e) {}
+  if (saved && !saved.startsWith('file:')) applyWall(saved);
+  if (OS.fs) {
+    OS.fs.ready.then(() => { if (saved && saved.startsWith('file:') && !applyWall(saved)) applyWall('wp-night'); });
+    // keep desktop icons in sync with ~/Desktop, and drop a custom wallpaper whose file was deleted
+    OS.fs.on(() => { renderIcons(); const c = OS.currentWall(); if (c.startsWith('file:') && !OS.fs.get(c.slice(5))) OS.setWall('wp-night'); });
+  }
   const BOOT = [`[    0.000000] Linux version 6.12-cis-hardened (${D.profile.handle}@kathmandu)`, '[    0.120331] Command line: quiet splash mitigations=auto audit=1', '[  OK  ] Started Journal Service.', `[  OK  ] Mounted /home/${D.profile.handle}/Projects (${D.projects.length} projects).`, `[  OK  ] Loaded ${D.skills.length} skill modules, ${D.certs.length} certificates.`, '[  OK  ] Started containerd.service and kubelet.service.', '[  OK  ] Reached target Coffee (☕ 87%).', '[  OK  ] Started Hyprland compositor.', '[  OK  ] Started kubi.service – SysAdmin pup 🐕', '', 'Arch Linux 6.12 (tty1)', `${D.profile.handle}-arch login: visitor (auto-login)`];
   let booted = false;
   const finish = () => { if (booted) return; booted = true; $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 400);

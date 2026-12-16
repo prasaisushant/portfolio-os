@@ -296,8 +296,8 @@ window.LINUX = {
       sim: { '*': { o: '/usr/bin/curl', tip: 'echo $PATH shows the folders searched, in order. "command not found" = not installed, or not in PATH.' } } },
     man: { mod: 'basics', t: 'man — the built-in manual', use: 'man <command>  ·  <command> --help  ·  tldr <command>', d: 'Every command has a manual page. Here, man shows a beginner lesson with examples you can click.', ex: [['man ufw', ''], ['man chmod', '']], sim: {} },
     mkdir: { mod: 'basics', t: 'mkdir / touch / cp / mv / rm — manage files', use: 'mkdir -p a/b · touch f · cp -r src dst · mv old new · rm [-r] path', d: 'The everyday file commands. There is no recycle bin: rm deletes for good. rm -r deletes folders; rm -rf / is the famous way to destroy a system.',
-      ex: [['mkdir -p ~/projects/demo', 'create nested folders'], ['cp -r site site.bak', 'copy a folder (backup before editing)'], ['mv draft.txt final.txt', 'rename or move'], ['rm -i old.log', 'delete, asking first']],
-      sim: { '*': { o: '', tip: 'Demo machine: nothing was really created. Habit worth having: cp file file.bak before editing configs.' } } },
+      ex: [['mkdir -p ~/Documents/demo/notes', 'create nested folders'], ['touch ~/Documents/demo/todo.txt', 'create an empty file'], ['cp -r ~/Documents/demo ~/Documents/demo.bak', 'copy a folder (backup before editing)'], ['mv ~/Documents/demo/todo.txt ~/Documents/demo/done.txt', 'rename or move'], ['rm -r ~/Documents/demo.bak', 'delete a folder and everything in it']],
+      sim: { '*': { o: '', tip: 'These really work here: anything you make under ~ is saved in your browser. Habit worth having: cp file file.bak before editing configs.' } } },
   },
 
   /* the `learn` course: each step's command can be clicked to run it */

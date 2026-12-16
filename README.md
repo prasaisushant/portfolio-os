@@ -128,12 +128,22 @@ The setup screen saves RWD/AWD, TCS, ABS, racing line, tyre compound and race le
 
 The 3D scene in `apps/f1-3d.js` draws each circuit with its own sky/grass/asphalt theme, grandstands, pit complex, sponsor boards and cars built from lofted superellipse bodywork (smooth nose, sidepods with undercut, engine cover, airbox, shark fin, halo, multi-element front/rear wings with DRS flap, wishbones), rounded-shoulder lathe tyres with compound rings, ten-spoke rim faces, team livery decals, clearcoat paint, wheel blur, brake glow and PMREM environment reflections, plus sun shadows that follow the player, clouds/stars, skid marks and particles. If three.js or WebGL is unavailable the same race falls back to the 2D view in `apps/arcade.js`.
 
+## Visitor files and wallpapers (apps/userfs.js, apps/editor.js, apps/wallpapers.js)
+
+- Visitors get their own space under `~` (Desktop, Documents, Downloads, Pictures, plus any folder they make). It is stored in their browser with IndexedDB, so it survives closing the tab and can hold large uploads. Nothing is sent to a server.
+- Files → "My files" has New folder, New file, Upload (works with a phone's photo picker too) and drag-and-drop. Each item has a ⋯ menu: open, rename, download, set as wallpaper, delete.
+- Text files open in the Text Editor (`apps/editor.js`), Ctrl+S saves. Pictures, audio and video get a preview.
+- The desktop right-click menu creates folders and files in `~/Desktop`, and they show up as desktop icons. Dropping files on the desktop saves them there.
+- The Terminal sees the same files: `ls`, `cd`, `cat`, `mkdir -p`, `touch`, `rm -r`, `rmdir`, `mv`, `cp -r`, `nano <file>`, `echo text > file` (or `>>`), `upload [folder]`, `open <file>`.
+- Portfolio content stays read-only: `OS.fs.BUILTIN` lists the names in `~` that visitors can't create, change or delete. System paths like `/etc` are read-only too.
+- `apps/wallpapers.js` draws the extra wallpapers as SVG in the browser (no image files). Add one by writing a generator and an entry in `NEW`. Visitors can upload their own picture in the Wallpapers app; it is saved to `~/Pictures/Wallpapers`.
+
 ## Notes
 
 - `preview.html` is a single-file copy of everything (for viewers that open one file only). Regenerate it after edits with `python3 build-preview.py . preview.html`. Deploy the normal files; you don't need preview.html online.
 
 - 3D (race + Server Room) uses three.js, loaded on demand from jsDelivr. Without WebGL the race drops to the 2D view and the Server Room shows a list.
 - Tailwind comes from the Play CDN (fine for a portfolio). Colours are a neutral GNOME/KDE-style dark palette with Breeze blue accent in `index.html`.
-- High scores and the chosen wallpaper are stored in the visitor's localStorage.
+- High scores and the chosen wallpaper are stored in the visitor's localStorage; visitor files live in IndexedDB.
 - Phone (≤ 767px) gets a lock screen, app grid, full-screen apps and touch controls automatically.
 - Some sites refuse to load inside the Browser app (X-Frame-Options); the "open ↗" button covers that.
