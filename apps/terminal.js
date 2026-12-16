@@ -56,7 +56,9 @@ OS.app({ id: 'terminal', title: 'foot — bash', icon: '⌨️', label: 'Termina
       const key = (L.key || []).map(k => k.endsWith('/') ? runLink('cd ' + (path === '/' ? '' : path) + '/' + k.slice(0, -1), k) : runLink('cat ' + path + '/' + k, k)).join('  ');
       p(`${c('blue', '┌ 📘 ' + esc(L.t))}\n${c('blue', '│')} ${esc(L.d)}${key ? `\n${c('blue', '│')} ${c('overlay', 'look at:')} ${key}` : ''}\n${c('blue', '└')} ${c('overlay', 'ls to look around · ')}${runLink('learn', 'learn')}${c('overlay', ' for the course · ')}${runLink('learn off', 'learn off')}${c('overlay', ' hides these notes')}`); };
     const lxCmd = n => LX.cmds[n] || LX.cmds[n + '_'];
-    const manPage = n => { const m = lxCmd(n); if (!m) return false;
+    // rm, rmdir, cp, mv and touch share the mkdir lesson (its title lists them all), so `man rm` finds it too
+    const MAN_ALIAS = { rm: 'mkdir', rmdir: 'mkdir', cp: 'mkdir', mv: 'mkdir', touch: 'mkdir' };
+    const manPage = n => { const m = lxCmd(n) || (MAN_ALIAS[n] && lxCmd(MAN_ALIAS[n])); if (!m) return false;
       p(`${c('mauve', '━━ ' + esc(m.t) + ' ━━')}\n${esc(m.d)}\n\n${c('yellow', 'USAGE')}  ${esc(m.use)}\n\n${c('yellow', 'EXAMPLES')} ${c('overlay', '(click to run)')}\n${(m.ex || []).map(([x, w]) => `  ${runLink(x)}${w ? c('overlay', '  # ' + esc(w)) : ''}`).join('\n')}${m.mod ? `\n\n${c('overlay', 'part of the course: ')}${runLink('learn ' + m.mod)}` : ''}`); return true; };
     const simFor = (n, args) => { const m = lxCmd(n); if (!m || !m.sim) return null; let a = args.join(' ').trim();
       if (n === 'ip') a = a.replace(/^(addr|address)\b/, 'a').replace(/^route\b/, 'r');

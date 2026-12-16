@@ -1,0 +1,11 @@
+{
+  "name": "portfolio-os",
+  "private": true,
+  "description": "Dev tooling only: the site itself is static files with no build step.",
+  "scripts": {
+    "build:css": "tailwindcss -i css/tailwind.src.css -o css/tailwind.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.19"
+  }
+}

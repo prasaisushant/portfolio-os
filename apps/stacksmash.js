@@ -93,12 +93,14 @@ OS.app({ id: 'stacksmash', title: 'Stack Smash — my toolbox, but bouncy', icon
       else if (down && !down.b && OS.isMobile()) S.ring(p.x, p.y, '#3daee9', 30);
       down = null; });
     body.querySelector('[data-cat]').onchange = e => populate(e.target.value);
+    // one shared listener: added once when tilt is switched on, removed when the window closes
+    const onTilt = ev => { S.gx = (ev.gamma || 0) / 90; S.gy = Math.max(-1, Math.min(1, (ev.beta || 45) / 90)) * .8; };
     body.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { const a = x.dataset.a;
       if (a === 'grav') { S.gy = S.gy ? 0 : .45; S.gx = 0; x.textContent = `🪐 gravity: ${S.gy ? 'on' : 'off'}`; if (!S.gy) S.bodies.forEach(b => { b.vx += (Math.random() - .5) * 6; b.vy += (Math.random() - .5) * 6; }); }
       if (a === 'bugs') { for (let i = 0; i < 6; i++) S.bugs.push({ x: Math.random() * S.W, y: Math.random() * S.H * .7, a: Math.random() * 7, born: now() }); OS.say('Bugs in prod! Click them, or click Wazuh/Trivy to scan 🐛'); }
       if (a === 'quake') { S.bodies.forEach(b => { b.vx += (Math.random() - .5) * 40; b.vy -= Math.random() * 25; }); OS.notify('Chaos Mesh', 'Injected pod-failure into the toolbox. Watch it recover.', '🌋'); }
       if (a === 'reset') populate(body.querySelector('[data-cat]').value);
-      if (a === 'tilt') { const go = () => addEventListener('deviceorientation', ev => { S.gx = (ev.gamma || 0) / 90; S.gy = Math.max(-1, Math.min(1, (ev.beta || 45) / 90)) * .8; }); if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(r => r === 'granted' && go()).catch(() => {}); else go(); x.textContent = '📱 tilt: on'; }
+      if (a === 'tilt') { const go = () => { if (S.tiltOn) return; S.tiltOn = true; addEventListener('deviceorientation', onTilt); }; if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(r => r === 'granted' && go()).catch(() => {}); else go(); x.textContent = '📱 tilt: on'; }
     });
 
     /* ---------- physics step ---------- */
@@ -189,7 +191,7 @@ OS.app({ id: 'stacksmash', title: 'Stack Smash — my toolbox, but bouncy', icon
       S.particles.forEach(p => { ctx.globalAlpha = 1 - p.t / p.life; if (p.txt) { ctx.font = p.mono ? '600 11px JetBrains Mono' : '16px serif'; ctx.fillStyle = p.col || '#fff'; ctx.textAlign = 'center'; ctx.fillText(p.txt, p.x, p.y); } else { ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; });
       S.fx = S.fx.filter(f => { const k = (t - f.t0) / f.ms; if (k >= 1) { f.done && f.done(); return false; } f.draw(k); return true; });
     };
-    let alive = true; win.addEventListener('close', () => alive = false);
+    let alive = true; win.addEventListener('close', () => { alive = false; removeEventListener('deviceorientation', onTilt); });
     win._S = S;
     (function loop() { if (!alive) return; if (!win.classList.contains('min')) { S.step(); S.draw(); } requestAnimationFrame(loop); })();
   } });

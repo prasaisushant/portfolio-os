@@ -4,7 +4,8 @@ A portfolio that boots like a Linux desktop. Static files only: no build step, n
 Open `index.html` in a browser, or deploy the folder to GitHub Pages / Vercel / Netlify as is.
 
 ```
-index.html        shell markup + styles (top bar, desk, dock, lock screen, boot)
+index.html        shell markup + styles (top bar, desk, dock, lock screen, boot) + Content Security Policy
+css/tailwind.css  prebuilt Tailwind stylesheet (generated, committed). Source: css/tailwind.src.css + tailwind.config.js
 data.js           ALL CONTENT. This is the only file you edit to update the portfolio
 os.js             core: window manager, top bar, launcher, notifications, Kubi, chaos, easter eggs
 apps/*.js         one file per app; each registers itself with OS.app({...})
@@ -143,7 +144,24 @@ The 3D scene in `apps/f1-3d.js` draws each circuit with its own sky/grass/asphal
 - `preview.html` is a single-file copy of everything (for viewers that open one file only). Regenerate it after edits with `python3 build-preview.py . preview.html`. Deploy the normal files; you don't need preview.html online.
 
 - 3D (race + Server Room) uses three.js, loaded on demand from jsDelivr. Without WebGL the race drops to the 2D view and the Server Room shows a list.
-- Tailwind comes from the Play CDN (fine for a portfolio). Colours are a neutral GNOME/KDE-style dark palette with Breeze blue accent in `index.html`.
+- Tailwind is prebuilt into `css/tailwind.css` (the Play CDN compiles CSS in the visitor's browser and is not meant for production).
+  The site still needs no build to run or deploy, but **after adding Tailwind classes that aren't used anywhere yet, rebuild the stylesheet**:
+  `npm install` once, then `npm run build:css`, and commit `css/tailwind.css`. Colours (a neutral GNOME/KDE-style dark palette with Breeze
+  blue accent) and fonts live in `tailwind.config.js`. Classes built at runtime from a colour name (`bg-${c}`, `text-${col}`, `bg-${c}/15`)
+  are kept by the `safelist` there; add new runtime patterns to it.
+
+## Content Security Policy
+
+`index.html` has a CSP `<meta>` tag (GitHub Pages can't send headers) that only lets the page load scripts from this site and jsDelivr
+(three.js), and only connect, frame or load images from the hosts it lists. Keep it in sync when you change `data.js`:
+
+- **New website** in another domain → add its origin to `frame-src`. If you forget, the Browser app falls back to its "Open site" card.
+- **Skill `logo`** from a new host → add the host to `img-src`.
+- **`visitorIp.lookups`** pointing elsewhere → add the host to `connect-src`.
+- **Editing the inline `OS.start()` script** at the bottom of `index.html` changes its hash: update the `'sha256-…'` value in `script-src`
+  (Chrome's console prints the new hash when it blocks the script), or the desktop won't boot.
+
+`build-preview.py` strips the CSP and inlines `css/tailwind.css`, so `preview.html` keeps working as one file.
 - High scores and the chosen wallpaper are stored in the visitor's localStorage; visitor files live in IndexedDB.
 - Phone (≤ 767px) gets a lock screen, app grid, full-screen apps and touch controls automatically.
 - Some sites refuse to load inside the Browser app (X-Frame-Options); the "open ↗" button covers that.
