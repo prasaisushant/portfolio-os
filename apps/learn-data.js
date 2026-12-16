@@ -36,24 +36,25 @@ window.LEARN = {
   },
 
   /* ---------- cable types (colour-coded in the room) ---------- */
-  /* the middle of the Server Room: generic server racks (add one here and it appears in the room) */
+  /* the middle of the Server Room: generic server racks (add one here and it appears in the room).
+     Laid out in rows of 2, first row at the front: web + Kubernetes in front, monitoring + database at the back. */
   racks: [
-    { id: 'app', name: 'Kubernetes nodes', icon: '☸️', color: '#6cb6ff', sub: 'compute · app tier',
-      what: 'Worker nodes that run the app containers. The scheduler packs pods onto nodes by CPU and memory requests.',
-      facts: ['Control plane (API server, etcd, scheduler) usually runs on 3 separate nodes for quorum', 'A node failing? Pods are rescheduled elsewhere in about a minute', 'Each node runs kubelet + a container runtime (containerd)'],
-      units: ['k8s-cp-01 · control plane', 'k8s-cp-02 · control plane', 'k8s-cp-03 · control plane', 'k8s-w-01 · 32C / 128G', 'k8s-w-02 · 32C / 128G', 'k8s-w-03 · 32C / 128G', 'k8s-w-04 · GPU node', 'k8s-w-05 · spare'] },
     { id: 'web', name: 'Web / edge servers', icon: '🌍', color: '#57d98b', sub: 'reverse proxy · cache',
       what: 'Reverse proxies and caches in front of the apps: Nginx / HAProxy / Varnish. They serve static files and pass the rest on.',
       facts: ['Caching a page turns 1,000 requests into 1 backend call', 'Keep-alive connections save a TCP + TLS handshake per request', 'Rate limiting here protects everything behind it'],
       units: ['nginx-01 · reverse proxy', 'nginx-02 · reverse proxy', 'varnish-01 · HTTP cache', 'varnish-02 · HTTP cache', 'bastion-01 · SSH jump host', 'dns-01 · internal resolver'] },
-    { id: 'db', name: 'Database servers', icon: '🗃️', color: '#f5a25d', sub: 'primary · replicas',
-      what: 'Stateful servers holding the data the apps query: one primary takes writes, replicas take reads and stand by for failover.',
-      facts: ['Synchronous replica = zero data loss, but slower writes', 'Backups are only real once you have tested a restore', 'Connection poolers (PgBouncer) stop apps exhausting connections'],
-      units: ['pg-01 · PRIMARY', 'pg-02 · sync replica', 'pg-03 · async replica', 'redis-01 · cache', 'redis-02 · cache replica', 'pgbouncer-01 · pooler'] },
+    { id: 'app', name: 'Kubernetes nodes', icon: '☸️', color: '#6cb6ff', sub: 'compute · app tier',
+      what: 'Worker nodes that run the app containers. The scheduler packs pods onto nodes by CPU and memory requests.',
+      facts: ['Control plane (API server, etcd, scheduler) usually runs on 3 separate nodes for quorum', 'A node failing? Pods are rescheduled elsewhere in about a minute', 'Each node runs kubelet + a container runtime (containerd)'],
+      units: ['k8s-cp-01 · control plane', 'k8s-cp-02 · control plane', 'k8s-cp-03 · control plane', 'k8s-w-01 · 32C / 128G', 'k8s-w-02 · 32C / 128G', 'k8s-w-03 · 32C / 128G', 'k8s-w-04 · GPU node', 'k8s-w-05 · spare'] },
     { id: 'ops', name: 'Monitoring & backup', icon: '📈', color: '#3daee9', sub: 'observability · DR',
       what: 'The servers that watch the others and keep copies: metrics, logs, alerting and backups.',
       facts: ['Metrics (Prometheus), logs (Loki/ELK), traces (Tempo/Jaeger) = the 3 pillars', '3-2-1 backups: 3 copies, 2 media, 1 offsite', 'Alert on symptoms users feel, not on every CPU spike'],
       units: ['prom-01 · metrics', 'loki-01 · logs', 'grafana-01 · dashboards', 'alertmgr-01 · paging', 'backup-01 · restic / velero', 'tape-01 · offsite copies'] },
+    { id: 'db', name: 'Database servers', icon: '🗃️', color: '#f5a25d', sub: 'primary · replicas',
+      what: 'Stateful servers holding the data the apps query: one primary takes writes, replicas take reads and stand by for failover.',
+      facts: ['Synchronous replica = zero data loss, but slower writes', 'Backups are only real once you have tested a restore', 'Connection poolers (PgBouncer) stop apps exhausting connections'],
+      units: ['pg-01 · PRIMARY', 'pg-02 · sync replica', 'pg-03 · async replica', 'redis-01 · cache', 'redis-02 · cache replica', 'pgbouncer-01 · pooler'] },
   ],
   /* "Hop by hop" view: the same request as real headers, device by device.
      reads = the highest OSI layer that device opens. set = header fields it writes (only what changes).
