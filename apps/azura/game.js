@@ -12,7 +12,8 @@ const WEAPONS = {
 const WORDER = ['fists', 'pistol', 'smg', 'shotgun', 'rifle', 'launcher'];
 Z.WEAPONS = WEAPONS;
 
-Z.start = (THREE, root, win) => {
+Z.start = (THREE, root, win, opts = {}) => {
+  const APP = opts.appId || 'arcade', TITLE = opts.title || 'Port Azura';
   const coarse = matchMedia('(pointer:coarse)').matches;
   const mob = OS.isMobile() || coarse;
   const save = (() => { try { return JSON.parse(localStorage.getItem('azura_save')) || {}; } catch (e) { return {}; } })();
@@ -53,7 +54,7 @@ Z.start = (THREE, root, win) => {
   G.persist = () => { try { localStorage.setItem('azura_save', JSON.stringify({ cash: G.cash, done: G.done, tags: G.tags, inv: G.inv, clock: G.clock, settings, best: G.stats.best })); } catch (e) {} };
   G.stats.best = save.best || {};
 
-  const I = G.I = Z.input(cv, () => OS.isActive('azura') && G.started && !G.inShooter);
+  const I = G.I = Z.input(cv, () => OS.isActive(APP) && G.started && !G.inShooter);
 
   /* ---------- HUD ---------- */
   const hud = document.createElement('div');
@@ -305,7 +306,7 @@ Z.start = (THREE, root, win) => {
     const m = new THREE.Mesh(kind === 'health' ? crossGeo : pickGeo[kind], G.mat(col, { emissive: col, emissiveIntensity: .6 }));
     const y = o.y ?? W.groundAt(x, z); m.position.set(x, y + .9, z); scene.add(m);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: G.T.glow, color: col, transparent: true, opacity: .7, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.set(2, 2, 1); m.add(glow);
-    const p = { kind, x, z, y, m, ...o }; G.pickups.push(p); return p;
+    const p = { kind, x, z, m, ...o, y }; G.pickups.push(p); return p;
   };
   G.dropCash = (x, z, amt) => G.addPickup('cash', x, z, { amount: amt, life: 30 });
   const fixedPickups = () => {
@@ -363,7 +364,7 @@ Z.start = (THREE, root, win) => {
   };
 
   /* ---------- spawning ---------- */
-  const desired = { peds: settings.quality === 'high' ? 34 : 14, traffic: settings.quality === 'high' ? 18 : 9, parked: settings.quality === 'high' ? 8 : 3 };
+  const desired = { peds: settings.quality === 'high' ? 28 : 12, traffic: settings.quality === 'high' ? 18 : 9, parked: settings.quality === 'high' ? 8 : 3 };
   const camFwd = new THREE.Vector3();
   const outOfView = (x, z, minD = 60) => { cam.getWorldDirection(camFwd); const dx = x - cam.position.x, dz = z - cam.position.z, d = Math.hypot(dx, dz); return d > minD || (dx * camFwd.x + dz * camFwd.z) / (d || 1) < .2; };
   const TYPES = ['sedan', 'sedan', 'compact', 'compact', 'taxi', 'van', 'muscle', 'sports', 'sedan'];
@@ -535,7 +536,7 @@ Z.start = (THREE, root, win) => {
         const fy = G.yaw + Math.PI; cam.lookAt(camPos.x + Math.sin(fy) * Math.cos(G.pitch), camPos.y - Math.sin(G.pitch), camPos.z + Math.cos(fy) * Math.cos(G.pitch));
         P.m.visible = false;
       }
-      cam.fov = Z.lerp(cam.fov, P.aiming ? 50 : 70 + (v ? Math.min(v.speed * .3, 18) : 0), dt * 6); cam.updateProjectionMatrix();
+      { const f = Z.lerp(cam.fov, P.aiming ? 50 : 70 + (v ? Math.min((v.speed || 0) * .3, 18) : 0), dt * 6); cam.fov = isFinite(f) ? f : 70; } cam.updateProjectionMatrix();
       return;
     }
     if (!P.hidden && !P.car) P.m.visible = true;
@@ -550,7 +551,7 @@ Z.start = (THREE, root, win) => {
         G.yaw += Z.wrapA(target - G.yaw) * Math.min(1, dt * (v.kind === 'car' ? 3.5 : 2.5));
         G.pitch = Z.lerp(G.pitch, v.kind === 'plane' ? .12 - v.pitch * .8 : .16, dt * 2);
       }
-      fov = 62 + Math.min(v.speed * (v.kind === 'plane' ? .12 : .35), 22);
+      fov = 62 + Math.min((v.speed || 0) * (v.kind === 'plane' ? .12 : .35), 22);
     } else {
       const aiming = P.aiming;
       dist = aiming ? 2.3 : 4.3; height = .25;
@@ -563,7 +564,12 @@ Z.start = (THREE, root, win) => {
     // keep the camera out of walls
     const dx = desiredPos.x - tx, dy = desiredPos.y - ty, dz = desiredPos.z - tz, dl = Math.hypot(dx, dy, dz);
     const hit = W.ray(tx, ty, tz, dx / dl, dy / dl, dz / dl, dl);
-    if (hit < dl) desiredPos.set(tx + dx / dl * (hit - .35), ty + dy / dl * (hit - .35), tz + dz / dl * (hit - .35));
+    if (hit < dl) {
+      const d = Math.max(hit - .35, 0); desiredPos.set(tx + dx / dl * d, ty + dy / dl * d, tz + dz / dl * d);
+      // pinned against a wall: rise up over the car instead of ending up inside it
+      const minD = v ? 3 : .9;
+      if (d < minD) { const up = W.ray(tx, ty, tz, 0, 1, 0, 6), lift = Math.min((minD - d) * 1.4, up - .4); if (lift > 0) desiredPos.y += lift; }
+    }
     desiredPos.y = Math.max(desiredPos.y, W.groundAt(desiredPos.x, desiredPos.z) + .3);
     const k = v ? 1 - Math.exp(-dt * 14) : 1 - Math.exp(-dt * 28);
     cam.position.lerp(desiredPos, k);
@@ -571,7 +577,7 @@ Z.start = (THREE, root, win) => {
     if (shakeK > .01) { cam.position.x += (Math.random() - .5) * shakeK * .6; cam.position.y += (Math.random() - .5) * shakeK * .6; shakeK *= Math.exp(-dt * 6); }
     cam.lookAt(camLook);
     if (v && v.kind === 'plane') cam.rotateZ(-v.roll * .4);
-    cam.fov = Z.lerp(cam.fov, fov, dt * 5); cam.updateProjectionMatrix();
+    { const f = Z.lerp(cam.fov, fov, dt * 5); cam.fov = isFinite(f) ? f : 62; } cam.updateProjectionMatrix();
   };
 
   /* ---------- player update ---------- */
@@ -800,7 +806,7 @@ Z.start = (THREE, root, win) => {
     const jobs = Z.MISSIONS || [];
     const doneN = jobs.filter(m => G.done[m.id]).length;
     const body = {
-      play: `<div style="text-align:center"><div style="font:900 ${mob ? 38 : 60}px/1 system-ui;letter-spacing:.08em;background:linear-gradient(#ffe08a,#ff7a59 55%,#e0457b);-webkit-background-clip:text;color:transparent">PORT AZURA</div>
+      play: `<div style="text-align:center"><div style="font:900 ${mob ? 38 : 60}px/1 system-ui;letter-spacing:.08em;background:linear-gradient(#ffe08a,#ff7a59 55%,#e0457b);-webkit-background-clip:text;color:transparent">${TITLE.toUpperCase()}</div>
         <div style="margin:10px auto 0;max-width:460px;font:500 14px/1.5 system-ui;color:#f6d6ff">An island city that never sleeps. Run jobs for Mama Dee, race the night crews, crack a bank, borrow a tank. Try not to get nabbed.</div>
         <div style="margin-top:14px;font:700 12px ui-monospace,monospace;color:#ffb36b">${doneN} / ${jobs.length} jobs done · ${G.tags.length} / 12 tags · ${Z.money(G.cash)}</div>
         <button data-go class="az-btn on" style="margin-top:18px;font-size:16px;padding:12px 34px">${G.started ? 'Resume' : 'Play'}</button>
@@ -821,9 +827,10 @@ Z.start = (THREE, root, win) => {
     menu.innerHTML = `<div style="width:min(760px,94%);">
       <div style="display:flex;gap:4px;justify-content:center;margin-bottom:14px;flex-wrap:wrap">${['play', 'jobs', 'map', 'keys', 'settings'].map(t => `<button data-tab="${t}" class="az-tab ${t === tab ? 'on' : ''}">${{ play: 'Game', jobs: 'Jobs', map: 'Map', keys: 'Controls', settings: 'Settings' }[t]}</button>`).join('')}</div>
       <div style="display:grid;place-items:center">${body}</div>
-      ${tab !== 'play' ? '<div style="text-align:center;margin-top:14px"><button data-go class="az-btn on">Resume</button></div>' : ''}</div>`;
+      <div style="text-align:center;margin-top:14px">${tab !== 'play' ? '<button data-go class="az-btn on">Resume</button> ' : ''}${opts.onQuit ? '<button data-quit class="az-btn">Back to Arcade</button>' : ''}</div></div>`;
     menu.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; drawMenu(); });
     menu.querySelectorAll('[data-go]').forEach(b => b.onclick = () => setPause(false));
+    menu.querySelectorAll('[data-quit]').forEach(b => b.onclick = () => { G.persist(); opts.onQuit(); });
     menu.querySelectorAll('[data-job]').forEach(b => b.onclick = () => { const m = Z.MISSIONS.find(x => x.id === b.dataset.job); const at = G.missionGiver(m); G.waypoint = { x: at.x, z: at.z }; setPause(false); H.msg('GPS', `Route set to ${m.name}.`, '🧭'); });
     const q = s => menu.querySelector(s);
     if (q('[data-abandon]')) q('[data-abandon]').onclick = () => { G.missionFail('You walked away.'); setPause(false); };
@@ -834,7 +841,7 @@ Z.start = (THREE, root, win) => {
       q('[data-inv]').onchange = e => { settings.invert = e.target.checked; G.persist(); };
       q('[data-tod]').onchange = e => { G.freezeTime = e.target.checked; };
       menu.querySelectorAll('[data-time]').forEach(b => b.onclick = () => { G.clock = +b.dataset.time; envT = -99; });
-      q('[data-reset]').onclick = () => { if (!confirm('Reset all Port Azura progress?')) return; localStorage.removeItem('azura_save'); G.cash = 500; G.done = {}; G.tags = []; G.inv = { fists: { mag: 0, ammo: 0 }, pistol: { mag: 12, ammo: 48 } }; G.wi = 'pistol'; drawMenu(); };
+      q('[data-reset]').onclick = () => { if (!confirm('Reset all Sudo Streets progress?')) return; localStorage.removeItem('azura_save'); G.cash = 500; G.done = {}; G.tags = []; G.inv = { fists: { mag: 0, ammo: 0 }, pistol: { mag: 12, ammo: 48 } }; G.wi = 'pistol'; drawMenu(); };
     }
     const mc = q('[data-map]');
     if (mc) {
@@ -879,8 +886,8 @@ Z.start = (THREE, root, win) => {
   G.fps = 60;
   const loop = () => {
     const now = performance.now(); let dt = Math.min(.05, (now - last) / 1000); last = now;
-    if (win.classList.contains('min')) return;
-    const active = OS.isActive('azura');
+    if (win && win.classList.contains('min')) return;
+    const active = OS.isActive(APP);
     if (G.started && !active && !G.paused) setPause(true);
     if (G.inShooter) { I.endFrame(); return; }
     frames++; fpsT += dt; if (fpsT > 1) { G.fps = frames / fpsT; frames = 0; fpsT = 0; }
@@ -901,7 +908,7 @@ Z.start = (THREE, root, win) => {
       if (!P.hidden) G.animHuman(P, dt);
       // the police heli is flown by updPolice, so make sure the vehicle step doesn't overwrite it
       for (const v of G.vehicles) if (v.copHeli && !v.wrecked) { v._d = v.driver; }
-      G.updateVehicles(dt);
+      G.updateVehicles(dt); G.updateDebris && G.updateDebris(dt);
       updProjectiles(dt);
       updPolice(dt);
       G.updateMissions && G.updateMissions(dt);
@@ -918,8 +925,9 @@ Z.start = (THREE, root, win) => {
     // lighting for the time of day
     sky.set(G.clock, tv.set(P.x, 0, P.z));
     const n = sky.night;
+    if (G.fxSmoke) G.fxSmoke.mat.uniforms.light.value = 1 - n * .7;
     for (const m of W.nightMats) m.emissiveIntensity = (m.userData.glow ? .25 + n * 1.2 : n * (m === W.mat.shop ? .55 : .7));
-    W.lampGlow.material.opacity = n; W.lampPool.material.opacity = n * .55; W.mat.lampHead.color.setScalar(.5 + n * 1.5); W.mat.neon.color.setScalar(.35 + n * .9);
+    W.lampGlow.material.opacity = n; W.lampPool.material.opacity = n * .55; W.mat.lampHead.color.setScalar(.5 + n * 1.5); W.mat.neon.color.setScalar(.35 + n * .9); W.mat.trim.color.setScalar(.3 + n * 1.1);
     renderer.toneMappingExposure = 1.0 + n * .25;
     if (Math.abs(G.clock - envT) > .5 && Math.abs(G.clock - envT) < 23.5) { envT = G.clock; refreshEnv(); }
     // player headlights at night

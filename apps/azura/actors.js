@@ -1,10 +1,6 @@
-/* Port Azura — people: models + animation, pedestrians, cops, gangs, damage, effects. */
+/* Port Azura — actors: pedestrians, cops, gangs, damage, effects. */
 (() => {
 const Z = OS.AZ;
-const SKIN = ['#f1c9a5', '#d9a77e', '#b07a52', '#8a5a3b', '#5e3b26', '#f7dcc4'];
-const SHIRT = ['#e0457b', '#3fa7d6', '#f6ae2d', '#7bc47f', '#ffffff', '#2d2d34', '#a26ee0', '#ef6f3c', '#3d5a80', '#c9c9c9', '#e9d8a6', '#94d2bd'];
-const PANTS = ['#2b2d42', '#3d405b', '#5c4b3b', '#1d3557', '#6b705c', '#222', '#8d99ae', '#b5838d'];
-const HAIR = ['#1b1b1b', '#3b2a20', '#6b4423', '#c19a6b', '#e8d08f', '#9a9a9a', '#a33b2a'];
 Z.LOOKS = {
   player: { skin: '#c68e63', shirt: '#17a398', pants: '#1f2a44', shoes: '#f2f2f2', hair: '#121212', jacket: true },
   cop: { skin: null, shirt: '#22356b', pants: '#1a2547', shoes: '#111', hair: '#1b1b1b', hat: '#1a2547' },
@@ -18,72 +14,7 @@ Z.initActors = (G) => {
   const r = Math.random;
   const mats = new Map();
   G.mat = (c, o = {}) => { const k = c + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o })); return mats.get(k); };
-  const box = (w, h, d, y) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(0, y, 0); return g; };
-  const HG = {
-    hips: box(.34, .2, .22, 0), torso: box(.42, .56, .25, .28), jacket: box(.46, .5, .29, .3), head: new THREE.SphereGeometry(.125, 12, 10),
-    hair: box(.26, .08, .26, .1), hat: box(.28, .08, .29, .12), brim: box(.28, .02, .14, .07),
-    arm: box(.12, .62, .13, -.31), hand: box(.1, .1, .1, -.66), leg: box(.15, .84, .17, -.42), shoe: box(.16, .1, .26, -.86),
-    gun: box(.06, .12, .32, -.66), rifle: box(.07, .14, .8, -.62), blob: new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2)
-  };
-  HG.shoe.translate(0, 0, .04); HG.gun.translate(0, 0, .14); HG.rifle.translate(0, 0, .3);
-  const blobM = new THREE.MeshBasicMaterial({ map: G.T.blob, transparent: true, depthWrite: false });
-  const gunM = G.mat('#1a1a1a', { metalness: .6, roughness: .4 });
-
-  G.makeHuman = (look = {}, kind = 'ped') => {
-    const L = { skin: look.skin || Z.pick(r, SKIN), shirt: look.shirt || Z.pick(r, SHIRT), pants: look.pants || Z.pick(r, PANTS), shoes: look.shoes || '#222', hair: look.hair || Z.pick(r, HAIR), hat: look.hat, jacket: look.jacket };
-    const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-    const mesh = (g, c, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(g, G.mat(c)); m.position.set(x, y, z); m.castShadow = !G.mob; parent.add(m); return m; };
-    const hips = mesh(HG.hips, L.pants, body, 0, .95);
-    const torso = new THREE.Group(); torso.position.y = 1.03; body.add(torso);
-    mesh(HG.torso, L.shirt, torso); if (L.jacket) mesh(HG.jacket, '#2a2f3a', torso).scale.set(1, 1, 1);
-    const head = mesh(HG.head, L.skin, torso, 0, .72);
-    if (L.hat) { mesh(HG.hat, L.hat, head, 0, .04); mesh(HG.brim, L.hat, head, 0, .04, .12); } else mesh(HG.hair, L.hair, head, 0, .02, -.01);
-    const limb = (g, c, x, y, parent) => { const p = new THREE.Group(); p.position.set(x, y, 0); parent.add(p); mesh(g, c, p); return p; };
-    const armL = limb(HG.arm, L.jacket ? '#2a2f3a' : L.shirt, -.28, .52, torso), armR = limb(HG.arm, L.jacket ? '#2a2f3a' : L.shirt, .28, .52, torso);
-    mesh(HG.hand, L.skin, armL); mesh(HG.hand, L.skin, armR);
-    const legL = limb(HG.leg, L.pants, -.1, .92, body), legR = limb(HG.leg, L.pants, .1, .92, body);
-    mesh(HG.shoe, L.shoes, legL); mesh(HG.shoe, L.shoes, legR);
-    const gun = new THREE.Mesh(HG.gun, gunM); gun.visible = false; armR.add(gun);
-    const rifle = new THREE.Mesh(HG.rifle, gunM); rifle.visible = false; armR.add(rifle);
-    const blob = new THREE.Mesh(HG.blob, blobM); blob.position.y = .03; blob.renderOrder = 1; root.add(blob);
-    scene.add(root);
-    const hu = { m: root, body, torso, head, armL, armR, legL, legR, gun, rifle, blob, kind, x: 0, y: 0, z: 0, vy: 0, h: 0, spd: 0, vx: 0, vz: 0,
-      hp: 100, maxHp: 100, dead: false, ph: r() * 6, state: 'walk', t: 0, aim: 0, armed: null, ground: true };
-    return hu;
-  };
-  G.removeHuman = hu => { scene.remove(hu.m); hu.removed = true; };
-
-  G.animHuman = (hu, dt) => {
-    const m = hu.m; m.position.set(hu.x, hu.y, hu.z);
-    if (hu.dead) {
-      if (hu.fly) { // tumbling after a hit
-        const f = hu.fly; f.vy -= 20 * dt; hu.x += f.vx * dt; hu.z += f.vz * dt; hu.y += f.vy * dt; f.vx *= .99; f.vz *= .99;
-        m.rotation.x += f.spin * dt; m.rotation.z += f.spin * .4 * dt;
-        const gr = W.groundAt(hu.x, hu.z);
-        if (hu.y <= gr) { hu.y = gr; if (Math.abs(f.vy) > 4) { f.vy *= -.3; f.vx *= .5; f.vz *= .5; } else { hu.fly = null; m.rotation.set(-Math.PI / 2, hu.h, 0, 'YXZ'); } }
-        const p = { x: hu.x, z: hu.z }; if (W.collide(p, .3, hu.y)) { hu.x = p.x; hu.z = p.z; f.vx *= -.3; f.vz *= -.3; }
-        m.position.set(hu.x, hu.y + .2, hu.z);
-      } else { m.rotation.set(-Math.PI / 2, hu.h, 0, 'YXZ'); m.position.y = hu.y + .14; }
-      hu.blob.visible = false; return;
-    }
-    m.rotation.set(0, hu.h, 0);
-    const s = hu.spd, run = Z.clamp(s / 6, 0, 1), walk = Z.clamp(s / 1.6, 0, 1);
-    hu.ph += dt * (s > .1 ? 2.2 + s * 1.25 : 0);
-    const sw = Math.sin(hu.ph) * (0.45 * walk + 0.4 * run);
-    hu.legL.rotation.x = sw; hu.legR.rotation.x = -sw;
-    hu.body.position.y = Math.abs(Math.cos(hu.ph)) * .05 * walk * (1 + run);
-    hu.torso.rotation.x = run * .18;
-    if (!hu.ground) { hu.legL.rotation.x = .6; hu.legR.rotation.x = -.3; }
-    hu.gun.visible = hu.armed === 'pistol' || hu.armed === 'smg';
-    hu.rifle.visible = hu.armed === 'shotgun' || hu.armed === 'launcher' || hu.armed === 'rifle';
-    if (hu.aim > 0 && hu.armed && hu.armed !== 'fists') {
-      const p = -Math.PI / 2 - (hu.aimPitch || 0);
-      hu.armR.rotation.set(p, 0, 0); hu.armL.rotation.set(hu.rifle.visible ? p + .1 : -.3, 0, hu.rifle.visible ? -.6 : 0);
-    } else if (hu.punch > 0) { hu.armR.rotation.set(-Math.PI / 2 * Math.sin(hu.punch / .3 * Math.PI), 0, 0); hu.armL.rotation.set(sw * .6, 0, 0); }
-    else if (hu.cower) { hu.armL.rotation.set(-2.6, 0, .4); hu.armR.rotation.set(-2.6, 0, -.4); }
-    else { hu.armL.rotation.set(-sw * .8, 0, .06); hu.armR.rotation.set(sw * .8, 0, -.06); }
-    hu.blob.visible = true; hu.blob.position.y = .03 - (hu.y - W.groundAt(hu.x, hu.z));
-  };
+  Z.initPeople(G); // jointed, textured people live in people.js
 
   /* ---------- effects ---------- */
   const fire = G.fxFire = Z.particles(THREE, scene, G.mob ? 400 : 900, true);

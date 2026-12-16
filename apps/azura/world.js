@@ -175,13 +175,15 @@ Z.buildWorld = (G) => {
     shop: std({ map: T.shop, emissiveMap: T.shopEmi, emissive: 0xffffff, emissiveIntensity: 0, roughness: .5 }),
     stripes: std({ map: T.stripes, roughness: .7 }),
     runway: std({ map: T.runway, roughness: .9 }),
+    trim: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    props: std({ vertexColors: true, roughness: .55, metalness: .2 }),
     neon: new THREE.MeshBasicMaterial({ map: T.signs, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
   };
   M.facade = {};
-  for (const s of ['glass', 'office', 'brick', 'stucco']) M.facade[s] = std({ map: T.facade[s].col, emissiveMap: T.facade[s].emi, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: s === 'glass' ? .18 : .85, metalness: s === 'glass' ? .55 : 0, envMapIntensity: s === 'glass' ? 1.4 : .5 });
+  for (const s of ['glass', 'office', 'brick', 'stucco', 'deco']) M.facade[s] = std({ map: T.facade[s].col, emissiveMap: T.facade[s].emi, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: s === 'glass' ? .18 : .85, metalness: s === 'glass' ? .55 : 0, envMapIntensity: s === 'glass' ? 1.4 : .5 });
   W.nightMats = [...Object.values(M.facade), M.shop];
 
-  const gb = { glass: new GB(), office: new GB(), brick: new GB(), stucco: new GB(), roof: new GB(), walk: new GB(), grass: new GB(), concrete: new GB(), lines: new GB(), dark: new GB(), lamp: new GB(), shop: new GB(), neon: new GB(), stripes: new GB(), sand: new GB() };
+  const gb = { glass: new GB(), office: new GB(), brick: new GB(), stucco: new GB(), deco: new GB(), trim: new GB(), props: new GB(), roof: new GB(), walk: new GB(), grass: new GB(), concrete: new GB(), lines: new GB(), dark: new GB(), lamp: new GB(), shop: new GB(), neon: new GB(), stripes: new GB(), sand: new GB() };
   const FS = { su: 24, sv: 28 };
 
   /* ---------- ground: island, promenade, seawall, airfield ---------- */
@@ -230,7 +232,8 @@ Z.buildWorld = (G) => {
   const SPECIAL = {
     '3,3': 'plaza', '1,5': 'park', '6,1': 'park', '4,2': 'bank', '2,4': 'jewel', '5,6': 'police', '2,1': 'hospital', '0,6': 'hideout', '6,5': 'diner', '5,3': 'arcade'
   };
-  const pastel = [[1, .86, .78], [.82, .93, 1], [1, .95, .75], [.85, 1, .88], [1, .83, .9], [.95, .95, .95]];
+  const pastel = [[1, .72, .66], [.62, .88, 1], [1, .9, .58], [.64, 1, .82], [1, .66, .84], [.8, .72, 1], [.96, .96, .94], [.58, .96, .92]];
+  const NEONC = [[1, .3, .66], [.2, .95, .85], [.7, .42, 1], [.3, .8, 1], [1, .62, .3]];
   const tint = () => { const k = .82 + r() * .18; return [k, k, k]; };
   const signTex = (text, bg, fg, font) => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 512, 128); g.fillStyle = fg; g.font = font || '900 64px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 68); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   // a sign plane on a building face (front = 'n','s','e','w')
@@ -241,12 +244,17 @@ Z.buildWorld = (G) => {
     scene.add(m); signs.push(m); W.nightMats.push(m.material); m.material.userData.glow = glow;
   };
   const bldg = (x0, z0, x1, z1, h, style, o = {}) => {
-    const col = style === 'stucco' ? Z.pick(r, pastel) : tint();
+    const col = style === 'stucco' || style === 'deco' ? Z.pick(r, pastel) : tint();
     const uo = Math.floor(r() * 8) / 8, vo = Math.floor(r() * 8) / 8;
     const shopH = o.shop ? 4.4 : 0;
     if (shopH) gb.shop.box(x0 - .05, 0, z0 - .05, x1 + .05, shopH, z1 + .05, { su: 32, sv: shopH, top: false, uo: r() });
     gb[style].box(x0, shopH, z0, x1, h, z1, { ...FS, uo, vo, col, vBase: 0, topGB: gb.roof, topCol: [.9, .9, .9] });
     addBox(x0, z0, x1, z1, h);
+    if (style === 'deco' && r() < .75) { // neon roof-line and a corner strip, the beachfront look
+      const nc = Z.pick(r, NEONC), t = .12, y = h - .55;
+      gb.trim.box(x0 - t, y, z0 - t, x1 + t, y + .22, z1 + t, { col: nc, top: false });
+      if (h > 8) { const c = Z.pick(r, [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]); gb.trim.box(c[0] - .2, shopH + 1, c[1] - .2, c[0] + .2, h - 1, c[1] + .2, { col: Z.pick(r, NEONC), top: false }); }
+    }
     // rooftop clutter
     if (h > 8 && !o.flat) for (let k = 0; k < 2 + r() * 3; k++) { const w = 1.5 + r() * 3, cx = Z.lerp(x0 + w, x1 - w, r()), cz = Z.lerp(z0 + w, z1 - w, r()); gb.concrete.box(cx - w / 2, h, cz - w / 2, cx + w / 2, h + 1 + r() * 2, cz + w / 2, { su: 4, sv: 4, col: [.7, .7, .72] }); }
     // a setback tier on tall towers
@@ -354,7 +362,7 @@ Z.buildWorld = (G) => {
       continue;
     }
     // regular blocks
-    const style = d < 1 ? 'glass' : d < 2 ? (r() < .5 ? 'glass' : 'office') : d < 3 ? (r() < .7 ? 'brick' : 'office') : 'stucco';
+    const style = d < 1 ? 'glass' : d < 2 ? (r() < .45 ? 'glass' : r() < .6 ? 'office' : 'deco') : d < 3 ? (r() < .5 ? 'deco' : r() < .6 ? 'brick' : 'office') : (r() < .6 ? 'deco' : 'stucco');
     const n = d < 1 ? 2 : d < 2 ? 2 : d < 3 ? (r() < .5 ? 2 : 3) : 3;
     const lw = (ix1 - ix0) / n;
     for (let a = 0; a < n; a++) for (let c = 0; c < n; c++) {
@@ -383,6 +391,27 @@ Z.buildWorld = (G) => {
     gb.lamp.box(ex - .3, 6.1, ez - .3, ex + .3, 6.3, ez + .3);
     L.hx = ex; L.hz = ez;
   }
+  // street furniture next to the lamps: hydrants, bins, benches, paper boxes, bus shelters
+  { const pr = Z.rng(4242);
+    W.lamps.forEach((L, k) => {
+      const ax = L.side === 'w' ? -1 : L.side === 'e' ? 1 : 0, az = L.side === 'n' ? -1 : L.side === 's' ? 1 : 0;
+      const tx = az ? 1 : 0, tz = ax ? 1 : 0; // along the sidewalk
+      const at = (d, off = 0) => [L.x + tx * d - ax * off, L.z + tz * d - az * off];
+      const kind = Math.floor(pr() * 6), P = (x0, y0, z0, x1, y1, z1, col) => gb.props.box(x0, CURB + y0, z0, x1, CURB + y1, z1, { col });
+      if (kind === 0) { const [x, z] = at(2.2); P(x - .14, 0, z - .14, x + .14, .62, z + .14, [.85, .12, .1]); P(x - .1, .62, z - .1, x + .1, .74, z + .1, [.85, .12, .1]); P(x - .22, .36, z - .05, x + .22, .46, z + .05, [.7, .7, .7]); }
+      else if (kind === 1) { const [x, z] = at(-2.4); P(x - .28, 0, z - .28, x + .28, .9, z + .28, [.16, .32, .2]); P(x - .31, .9, z - .31, x + .31, .98, z + .31, [.1, .2, .12]); }
+      else if (kind === 2) { const [x, z] = at(3, 1.3), lx = tz ? .25 : .9, lz = tz ? .9 : .25; P(x - lx, .42, z - lz, x + lx, .5, z + lz, [.55, .36, .2]); P(x - (tz ? .05 : lx), .5, z - (tz ? lz : .05), x + (tz ? .05 : lx), .9, z + (tz ? lz : .05), [.55, .36, .2]); P(x - lx * .9, 0, z - lz * .9, x + lx * .9, .42, z + lz * .9, [.2, .2, .22]); }
+      else if (kind === 3) { const [x, z] = at(1.8); const c = [[.2, .4, .9], [.9, .75, .1], [.85, .2, .25]][k % 3]; P(x - .22, 0, z - .2, x + .22, 1.05, z + .2, c); P(x - .18, .7, z - .21, x + .18, .95, z + .21, [.9, .92, .95]); }
+      else if (kind === 4 && k % 3 === 0) { // bus shelter
+        const [x, z] = at(4, 1.5), lx = tz ? .7 : 1.8, lz = tz ? 1.8 : .7;
+        P(x - lx, 2.5, z - lz, x + lx, 2.62, z + lz, [.9, .9, .92]);
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P(x + sx * lx * .92 - .05, 0, z + sz * lz * .92 - .05, x + sx * lx * .92 + .05, 2.5, z + sz * lz * .92 + .05, [.3, .3, .32]);
+        const bx = x + ax * lx * .8 * (tz ? 0 : 1), bz = z + az * lz * .8 * (tz ? 1 : 0);
+        P(bx - (tz ? .04 : lx * .9), .3, bz - (tz ? lz * .9 : .04), bx + (tz ? .04 : lx * .9), 2.3, bz + (tz ? lz * .9 : .04), [.3, .75, .85]);
+        P(x - lx * .7, .45, z - lz * .7, x + lx * .7, .52, z + lz * .7, [.3, .3, .32]);
+      }
+    });
+  }
   // palms along the promenade
   for (let s = -PROM + 20; s < PROM - 10; s += 26) for (const [x, z] of [[s, -EDGE - 9], [s + 13, EDGE + 9], [-EDGE - 9, s + 6], [EDGE + 9, s + 19]]) if (!(x > EDGE && Math.abs(z) < 250)) W.dyn.push({ palm: true, x, z, s: .9 + r() * .4 });
 
@@ -409,7 +438,8 @@ Z.buildWorld = (G) => {
   // build merged meshes
   W.meshes = [];
   const add = (b, mat, sh = true) => { if (!b.p.length) return; const m = b.mesh(THREE, mat, sh); scene.add(m); W.meshes.push(m); return m; };
-  for (const s of ['glass', 'office', 'brick', 'stucco']) add(gb[s], M.facade[s]);
+  for (const s of ['glass', 'office', 'brick', 'stucco', 'deco']) add(gb[s], M.facade[s]);
+  add(gb.trim, M.trim, false); add(gb.props, M.props);
   add(gb.roof, M.roof, false); add(gb.walk, M.walk, false); add(gb.grass, M.grass, false); add(gb.concrete, M.concrete); add(gb.sand, M.sand, false);
   add(gb.lines, M.lines, false); add(gb.dark, M.dark); add(gb.lamp, M.lampHead, false); add(gb.shop, M.shop); add(gb.stripes, M.stripes, false);
   const neon = add(gb.neon, M.neon, false); if (neon) neon.renderOrder = 4;
@@ -526,10 +556,10 @@ Z.buildSky = (G) => {
     [6.5, '#3c6fb0', '#e7a37a', '#ffb27a', '#ffb070', .9, .8],
     [9, '#2f6fc4', '#8fc1ec', '#d8e7f2', '#fff2dc', 2.2, 1.1],
     [16, '#2e6bc0', '#90c2ec', '#e0ebf2', '#fff0d6', 2.2, 1.1],
-    [18.3, '#3a4f96', '#e8876a', '#ffb070', '#ff8a4a', 1.2, .8],
-    [19.5, '#1b1f48', '#6a3e6e', '#c25b5b', '#ff6a3a', .15, .5],
-    [21, '#080d22', '#141a3a', '#2a2a4a', '#8090c0', 0, .38],
-    [24, '#060b1c', '#0d1630', '#1c2540', '#8090c0', 0, .35]
+    [18.3, '#3b3f9a', '#f07fa0', '#ffb27a', '#ff8a5a', 1.25, .85],
+    [19.5, '#241a5a', '#8a3e8e', '#ff6f8a', '#ff6a5a', .2, .6],
+    [21, '#0e0b2e', '#22184a', '#4a2a62', '#9a90d0', 0, .55],
+    [24, '#0a0a26', '#181a44', '#2c2a56', '#8a90d0', 0, .52]
   ].map(k => [k[0], new THREE.Color(k[1]), new THREE.Color(k[2]), new THREE.Color(k[3]), new THREE.Color(k[4]), k[5], k[6]]);
   const S = { sky, sun, hemi, night: 0, dir: new THREE.Vector3() };
   const tc = new THREE.Color();
@@ -545,7 +575,7 @@ Z.buildSky = (G) => {
     // at night the "sun" light is the moon from the other side
     const L = night > .5 ? S.dir.clone().set(-S.dir.x, Math.max(-S.dir.y, .35), -S.dir.z).normalize() : S.dir.clone().setY(Math.max(S.dir.y, .12)).normalize();
     sun.position.copy(focus).addScaledVector(L, 300); sun.target.position.copy(focus);
-    sun.color.copy(night > .5 ? tc.set('#8fa6d8') : u.sunCol.value); sun.intensity = night > .5 ? .45 : si;
+    sun.color.copy(night > .5 ? tc.set('#8fa6d8') : u.sunCol.value); sun.intensity = night > .5 ? .7 : si;
     hemi.intensity = Z.lerp(a[6], b[6], f) * 1.1; hemi.color.copy(u.mid.value).lerp(tc.set('#ffffff'), .5); hemi.groundColor.set(night > .5 ? '#202436' : '#5a4c3e');
     scene.fog.color.copy(u.low.value).lerp(u.mid.value, .35);
     sky.position.copy(focus);
