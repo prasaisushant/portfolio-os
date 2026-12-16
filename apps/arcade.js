@@ -3,7 +3,7 @@
 (() => {
 const now = () => performance.now();
 const keys = {}; addEventListener('keydown', e => { if (OS.isActive('arcade')) { keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); } }); addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
-const K = { up: () => keys.arrowup || keys.w, down: () => keys.arrowdown || keys.s, left: () => keys.arrowleft || keys.a, right: () => keys.arrowright || keys.d, boost: () => keys.shift };
+const K = { up: () => keys.arrowup || keys.w, down: () => keys.arrowdown || keys.s, left: () => keys.arrowleft || keys.a, right: () => keys.arrowright || keys.d, boost: () => keys.shift, reset: () => keys.r };
 const best = (k, v, lower = true) => { let b; try { b = +localStorage.getItem('arc_' + k) || null; } catch (e) {} if (v != null && (b == null || (lower ? v < b : v > b))) { try { localStorage.setItem('arc_' + k, v); } catch (e) {} return { best: v, isNew: true }; } return { best: b, isNew: false }; };
 const fmt = ms => { const s = ms / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`; };
 const canvasIn = (el, cls = '') => { const cv = OS.h(`<canvas class="absolute inset-0 w-full h-full block touch-none ${cls}"></canvas>`); el.appendChild(cv); const ctx = cv.getContext('2d'); const st = { W: 0, H: 0 }; const fit = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); st.W = r.width; st.H = r.height; cv.width = st.W * d; cv.height = st.H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }; const ro = new ResizeObserver(fit); ro.observe(cv); fit(); return { cv, ctx, st, ro }; };
@@ -296,6 +296,18 @@ const F1_TRACKS = [
 ];
 
 const F1_STEP = 12, F1_W = 110;
+/* Sim constants are in game units (1 u = 1/6 m) and frames (60/s), so displayed km/h = v*36.
+   The numbers are tuned to real F1 ballpark: ~350 km/h top speed, ~2.6 s 0-100, ~5g braking. */
+const F1_PHYS = { VMAX: 9.7, ACCEL: .024, BOOST: .010, BRAKE: .086, GRIP: .022, DF: 2.2, DRAG: .00011, ROLL: .0006, WB: 19, STEER: .54 };
+const F1_TYRES = {
+  soft:   { name: 'SOFT',   grip: 1.07, wear: 1.6, heat: 1.25, col: '#e0112b' },
+  medium: { name: 'MEDIUM', grip: 1.00, wear: 1.0, heat: 1.0,  col: '#e8c468' },
+  hard:   { name: 'HARD',   grip: .945, wear: .68, heat: .8,  col: '#d7dbe2' }
+};
+const F1_SETUP_KEY = 'f1setup';
+const F1_SETUP_DEF = { tcs: true, abs: true, line: false, drive: 'rwd', tyres: 'medium', laps: 2 };
+const loadF1Setup = () => { try { return Object.assign({}, F1_SETUP_DEF, JSON.parse(localStorage.getItem(F1_SETUP_KEY) || '{}')); } catch (e) { return Object.assign({}, F1_SETUP_DEF); } };
+const saveF1Setup = s => { try { localStorage.setItem(F1_SETUP_KEY, JSON.stringify(s)); } catch (e) {} };
 const _ang = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 function findDrs(pts, head) {
   const N = pts.length, WIN = Math.max(3, Math.round(110 / F1_STEP));
@@ -351,11 +363,15 @@ function buildTrack(id) {
   const curv = pts.map((_, i) => Math.abs(_ang(head[(i + WIN) % N], head[(i - WIN + N) % N])));
   const rad = curv.map(c2 => c2 > 1e-4 ? (2 * WIN * F1_STEP) / c2 : 1e6);
   let length = 0; for (let i = 0; i < N; i++) { const a = pts[i], c2 = pts[(i + 1) % N]; length += Math.hypot(c2[0] - a[0], c2[1] - a[1]); }
+  // racing line: outside on entry, apex on the inside, smooth and bounded to the track
+  const sc = pts.map((_, i) => _ang(head[(i + WIN) % N], head[(i - WIN + N) % N]));
+  const norm = sc.map(a2 => Math.max(-1, Math.min(1, a2 / 1.05)));
+  const line = norm.map((_, i) => { let v2 = 0, w2 = 0; for (let k = -34; k <= 34; k++) { const ww = 1 - Math.abs(k) / 35; v2 += norm[(i + k + N) % N] * ww; w2 += ww; } return (v2 / w2) * (F1_W / 2 - 30); });
   const worldW = def.world[0], worldH = def.world[1];
   const sx = 118 / worldW, sy = 78 / worldH;
-  return { id: def.id, name: def.name, short: def.short || def.name, tag: def.tag || '', desc: def.desc, pts, head, curv, rad, N, W: F1_W, step: F1_STEP, length, map: { sx, sy }, worldW, worldH, drs: findDrs(pts, head), theme: def.theme || {} };
+  return { id: def.id, name: def.name, short: def.short || def.name, tag: def.tag || '', desc: def.desc, pts, head, curv, rad, line, N, W: F1_W, step: F1_STEP, length, map: { sx, sy }, worldW, worldH, drs: findDrs(pts, head), theme: def.theme || {} };
 }
-F1_TRACKS.forEach(t => t.km = (buildTrack(t.id).length / 1000).toFixed(1) + ' km');
+F1_TRACKS.forEach(t => t.km = (buildTrack(t.id).length / 6000).toFixed(1) + ' km'); // 6 game units = 1 m
 OS.F1_TRACKS = F1_TRACKS.map(t => ({ id: t.id, name: t.name, short: t.short, icon: t.icon, tag: t.tag, km: t.km, desc: t.desc }));
 function drawCar(ctx, c, s = 1) {
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(s, s);
@@ -406,6 +422,15 @@ function f1Game(el, api, tid) {
     trace(); ctx.strokeStyle = '#c9b98f'; ctx.lineWidth = T.W + 96; ctx.stroke();
     trace(); ctx.strokeStyle = '#6f6c66'; ctx.lineWidth = T.W + 14; ctx.stroke();
     trace(); ctx.strokeStyle = TH.asphalt || '#3a3a3c'; ctx.lineWidth = T.W; ctx.stroke();
+    if (setup.line) {
+      ctx.beginPath();
+      for (let k = 0; k <= count; k++) {
+        const i = ((from + k) % T.N + T.N) % T.N, p = T.pts[i], h = T.head[i], off = T.line[i] || 0;
+        const lx = p[0] - Math.sin(h) * off, ly = p[1] + Math.cos(h) * off;
+        if (k) ctx.lineTo(lx, ly); else ctx.moveTo(lx, ly);
+      }
+      ctx.strokeStyle = 'rgba(87,217,139,.55)'; ctx.lineWidth = 3.5; ctx.stroke();
+    }
     for (let k = 0; k <= count; k++) {
       const i = ((from + k) % T.N + T.N) % T.N, p = T.pts[i], h = T.head[i], nx = -Math.sin(h), ny = Math.cos(h);
       if (T.curv[i] > .22) [-1, 1].forEach(sd => { ctx.fillStyle = (Math.floor(i / 2) % 2) ? '#e0112b' : '#f5f5f5'; ctx.fillRect(p[0] + nx * sd * T.W / 2 - 3, p[1] + ny * sd * T.W / 2 - 3, 6, 6); });
@@ -420,23 +445,48 @@ function f1Game(el, api, tid) {
     }
   };
 
-  const LAPS = 2, RACE_KEY = 'f1race_' + T.id, LAP_KEY = 'f1lap_' + T.id, raceBest = best(RACE_KEY).best;
+  const setup = loadF1Setup();
+  const LAPS = Math.max(1, Math.min(3, +setup.laps || 2));
+  const RACE_KEY = 'f1race2_' + T.id, LAP_KEY = 'f1lap2_' + T.id, SEC_KEY = 'f1sec2_' + T.id;
+  const raceBest = best(RACE_KEY).best, loadSplits = () => { try { const a = JSON.parse(localStorage.getItem('arc_' + SEC_KEY) || 'null'); return Array.isArray(a) && a.length === 3 ? a : [null, null, null]; } catch (e) { return [null, null, null]; } };
+  let bestSectors = loadSplits();
   let G;
+  const recover = (c, why) => {
+    const i = ((c.idx % T.N) + T.N) % T.N, p = T.pts[i], h = T.head[i];
+    c.x = p[0]; c.y = p[1]; c.a = h; c.va = h; c.v = 0; c.omega = 0; c.spin = 0; c.slip = 0; c.recover = 55;
+    if (c.player) { c.lapValid = false; say(why === 'stuck' ? 'Recovered to the track' : '↺ Back on track — this lap will not count', 2000); }
+  };
   const reset = () => {
-    const GRID = [1, 2, 0, 3, 4]; // grid slot per team: you start P3
-    const cars = TEAMS.map((t, k0) => { const k = GRID[k0], i = (T.N - 8 - k * 6) % T.N, p = T.pts[i], h = T.head[i], sd = k % 2 ? 1 : -1;
-      return Object.assign({}, t, { x: p[0] - Math.sin(h) * sd * 26, y: p[1] + Math.cos(h) * sd * 26, a: h, v: 0, idx: i, lap: -1, best: null, lapStart: 0, done: null, off: sd * (4 + Math.random() * 10), react: 120 + Math.random() * 280,
-        ers: 1, boost: 0, boostT: 0, drs: false, tyre: 1, steer: 0, braking: false, slip: 0, hit: 0, throttle: 0, dmg: 0, spin: 0, vx: 0, vy: 0 }); });
-    G = { cars, me: cars[0], phase: 'lights', t0: now(), lights: 0, goAt: null, jump: false, penalty: 0, msg: '', msgUntil: 0, raceStart: 0, clock: 0, finished: false, drsAvailable: false, lastPos: 3, posPrev: 3, posFlash: 0 };
+    const GRID = [1, 2, 0, 3, 4], AI_TYRES = ['soft', 'medium', 'hard', 'medium', 'soft']; // grid slot per team: you start P3
+    const cars = TEAMS.map((t, k0) => {
+      const k = GRID[k0], i = (T.N - 8 - k * 6) % T.N, p = T.pts[i], h = T.head[i], sd = k % 2 ? 1 : -1;
+      const compKey = t.player ? (F1_TYRES[setup.tyres] ? setup.tyres : 'medium') : AI_TYRES[k0];
+      return Object.assign({}, t, {
+        x: p[0] - Math.sin(h) * sd * 26, y: p[1] + Math.cos(h) * sd * 26, a: h, va: h,
+        v: 0, idx: i, lap: -1, best: null, lapStart: 0, done: null,
+        off: sd * (3 + Math.random() * 8), react: 120 + Math.random() * 280,
+        ers: 1, boost: 0, boostT: 0, drs: false,
+        tyre: 1, temp: .55, fuel: 1, compKey,
+        steer: 0, steerIn: 0, omega: 0, slip: 0, braking: false, throttle: 0,
+        dmg: 0, dmgAero: 0, dmgSteer: 0, spin: 0, vx: 0, vy: 0, recover: 0, lapValid: true,
+        gear: 1, rpm: 4000, shiftT: 0, sector: 0, sectorStart: 0, splits: [null, null, null],
+        last: null, lastSplits: null, stalled: 0, wallMsg: 0,
+        tcs: t.player ? !!setup.tcs : true, abs: t.player ? !!setup.abs : true,
+        awd: t.player ? setup.drive === 'awd' : false
+      });
+    });
+    G = { cars, me: cars[0], line: !!setup.line, phase: 'lights', t0: now(), lights: 0, goAt: null, jump: false, penalty: 0, msg: '', msgUntil: 0, raceStart: 0, clock: 0, finished: false, drsAvailable: false, lastPos: 3, posPrev: 3, posFlash: 0 };
     api.overlay(null);
   };
   const nearest = c => { let bi = c.idx, bd = 1e9; for (let k = -30; k <= 50; k++) { const i = (c.idx + k + T.N) % T.N, p = T.pts[i], d = (p[0] - c.x) ** 2 + (p[1] - c.y) ** 2; if (d < bd) { bd = d; bi = i; } } return [bi, Math.sqrt(bd)]; };
-  const CAR = { len: 26, rad: 12.5 };
-  const YAW = 0.09, YAWV = 30; // arcade steering authority (rad/frame) and its speed falloff
+  const CAR = { len: 30, rad: 13 };
   const prog = c => (c.lap) * T.N + c.idx;
   const aheadOf = c => { let gap = Infinity, target = null; G.cars.forEach(o => { if (o === c || o.done) return; const d = prog(o) - prog(c); if (d > 0 && d * T.step < gap) { gap = d * T.step; target = o; } }); return { target, gap }; };
   const say = (t, ms = 1800) => { G.msg = t; G.msgUntil = now() + ms; };
   const touch = { up: false, down: false, left: false, right: false, boost: false };
+  const GEAR_RATIOS = [.28, .42, .55, .66, .76, .85, .93, .995];
+  const maxSteerAngle = (v, aLat) => Math.min(.40, 1.35 * aLat * F1_PHYS.WB / Math.max(v * v, .5));
+  const KMH = 36; // display km/h per game-unit/frame (6 units per metre, 60 frames/s)
   const step = (dt = 1) => {
     const t = now();
     if (G.phase === 'lights') {
@@ -447,69 +497,175 @@ function f1Game(el, api, tid) {
     }
     const racing = G.phase === 'race' || G.phase === 'done'; if (racing) G.clock += dt * 16.667; const rc = G.clock;
     const boostKey = K.boost() || touch.boost;
-    if (G.phase === 'race') { const a = aheadOf(G.me); G.drsAvailable = !!a.target && a.gap < 700 && inDrs(G.me.idx) && rc - G.raceStart > 1200; } else G.drsAvailable = false;
+    if (G.phase === 'race') { const a = aheadOf(G.me); G.drsAvailable = !!a.target && a.gap < 620 && inDrs(G.me.idx) && rc - G.raceStart > 1200; } else G.drsAvailable = false;
+    if (G.phase !== 'lights' && K.reset() && G.me.recover <= 0 && !G.me.done) recover(G.me, 'reset');
     G.cars.forEach(c => {
-      const [ni, dist] = nearest(c), offTrack = dist > T.W / 2 + 7;
-      let wantBoost = 0;
-      if (racing && !c.done && !(!c.player && rc < c.react)) {
-        let thr = 0, br = 0, steer = 0;
+      const comp = F1_TYRES[c.compKey] || F1_TYRES.medium;
+      const [ni, dist] = nearest(c), offTrack = dist > T.W / 2 + 6;
+      const pN = T.pts[ni], nx = -Math.sin(T.head[ni]), ny = Math.cos(T.head[ni]);
+      if (c.recover > 0) c.recover = Math.max(0, c.recover - dt);
+      const ah = aheadOf(c);
+      let thr = 0, br = 0, wantBoost = 0;
+      const canDrive = racing && !c.done && c.recover <= 0 && (c.player || rc >= c.react);
+      if (canDrive) {
         if (c.player) {
-          thr = (K.up() || touch.up) ? 1 : 0; br = (K.down() || touch.down) ? 1 : 0; steer = ((K.right() || touch.right) ? 1 : 0) - ((K.left() || touch.left) ? 1 : 0);
-          if (G.phase === 'done') { thr = 0; br = .3; }
+          thr = (K.up() || touch.up) ? 1 : 0;
+          br = (K.down() || touch.down) ? 1 : 0;
+          const target = ((K.right() || touch.right) ? 1 : 0) - ((K.left() || touch.left) ? 1 : 0);
+          if (G.phase === 'done') { thr = 0; br = .25; }
+          c.steerIn += (target - c.steerIn) * Math.min(1, (target === 0 ? .10 : .15) * dt);
           wantBoost = boostKey && thr && c.ers > .01 ? 1 : 0;
         } else {
-          const grip0 = .8 + .2 * c.tyre;
-          let minR = 1e9, target = 17 * c.skill;
-          const near = Math.round(40 + c.v * 3);
-          for (let k = 0; k <= near; k += 2) minR = Math.min(minR, T.rad[(ni + k) % T.N]);
-          const look = Math.round(16 + c.v * 6);
-          for (let k = 0; k <= look; k += 2) {
-            const R = T.rad[(ni + k) % T.N], vs = (YAW * R * grip0) / (1 + YAW * R * grip0 / YAWV);
-            const allowed = Math.sqrt(vs * vs + k * T.step); // can still brake for it
+          /* AI: grip-limited target speed with braking-distance lookahead + pure-pursuit steering */
+          const tyreG = (.84 + .16 * c.tyre) * comp.grip;
+          const aLatAt = vv => F1_PHYS.GRIP * (1 + F1_PHYS.DF * Math.min(1.1, (vv / F1_PHYS.VMAX) ** 2)) * tyreG;
+          let target = F1_PHYS.VMAX * (.86 + .14 * (c.skill || .94));
+          const look = Math.round((50 + c.v * 38) / T.step);
+          for (let k = 2; k <= look; k++) {
+            const R = T.rad[(ni + k) % T.N];
+            let vs = F1_PHYS.VMAX;
+            for (let it = 0; it < 2; it++) vs = Math.min(F1_PHYS.VMAX, Math.sqrt(aLatAt(vs) * R * .82));
+            const allowed = Math.sqrt(vs * vs + 2 * F1_PHYS.BRAKE * .62 * k * T.step);
             if (allowed < target) target = allowed;
           }
-          target *= .96;
-          const wide = Math.max(0, dist - T.W * .30);
-          if (wide > 0) target *= 1 - Math.min(.4, wide / T.W * .8);
-          const ld = Math.max(70, Math.min(680, minR * .5));
-          const la = Math.max(5, Math.round(ld / T.step)), tp = T.pts[(ni + la) % T.N], h = T.head[(ni + la) % T.N];
-          let tx = tp[0] - Math.sin(h) * c.off, ty = tp[1] + Math.cos(h) * c.off;
-          if (wide > 0) { const cp = T.pts[(ni + 6) % T.N]; tx = tx * .35 + cp[0] * .65; ty = ty * .35 + cp[1] * .65; }
-          let d = Math.atan2(ty - c.y, tx - c.x) - c.a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-          steer = Math.max(-1, Math.min(1, d * (wide > 0 ? 6.4 : 4.2) * (.8 + .2 * c.tyre)));
-          thr = c.v < target ? 1 : 0; br = c.v > target + .5 ? 1 : 0;
-          if (Math.random() < .0015) c.off = (Math.random() - .5) * 14;
+          target *= .97;
+          if (ah.target && ah.gap < 40 + c.v * 4 && ah.target.v < c.v + .2) target = Math.min(target, ah.target.v * .94);
+          if (offTrack) { target = Math.min(target, 2.2); }
+          else if (dist > T.W / 2 - 12) target = Math.min(target, 3.4);
+          const ld = Math.max(55, Math.min(440, c.v * 46));
+          const ka = (ni + Math.max(3, Math.round(ld / T.step))) % T.N, tp = T.pts[ka], hh = T.head[ka];
+          let off = (T.line[ka] || 0) * .45 + c.off;
+          if (dist > T.W / 2 - 14) off *= .25;
+          if (ah.target && ah.gap < 80) off += c.off >= (ah.target.off || 0) ? 6 : -6;
+          off = Math.max(-(T.W / 2 - 20), Math.min(T.W / 2 - 20, off));
+          const tx = tp[0] - Math.sin(hh) * off, ty = tp[1] + Math.cos(hh) * off;
+          const dAng = _ang(Math.atan2(ty - c.y, tx - c.x), c.a);
+          const desiredCurv = 2 * Math.sin(dAng) / ld;
+          const aLatAI = F1_PHYS.GRIP * (1 + F1_PHYS.DF * Math.min(1.1, (c.v / F1_PHYS.VMAX) ** 2)) * tyreG;
+          const si = Math.max(-1, Math.min(1, Math.atan(F1_PHYS.WB * desiredCurv) / Math.max(.02, maxSteerAngle(c.v, aLatAI))));
+          c.steerIn += (si - c.steerIn) * Math.min(1, .55 * dt);
+          thr = c.v < target ? 1 : 0; br = c.v > target + .3 ? 1 : 0;
           if (c.boostT > 0) c.boostT -= dt;
-          else if (c.ers > .25 && T.curv[ni] < .03 && !offTrack && Math.random() < .006) c.boostT = 90 + Math.random() * 90;
+          else if (c.ers > .25 && T.curv[ni] < .04 && !offTrack && Math.random() < .006) c.boostT = 90 + Math.random() * 90;
           wantBoost = c.boostT > 0 && thr ? 1 : 0;
+          if (Math.random() < .0012) c.off = (Math.random() - .5) * 12;
+          if (c.v < .35) { c.stalled += dt; if (c.stalled > 150) recover(c, 'stuck'); } else c.stalled = 0;
         }
-        c.boost = wantBoost;
-        if (c.boost) c.ers = Math.max(0, c.ers - dt * .0024);
-        else c.ers = Math.min(1, c.ers + dt * (br ? .0045 : .0005));
-        const grip = .8 + .2 * c.tyre;
-        const draft = aheadOf(c).gap < 140 ? .6 : 0;
-        const dmgDrag = 1 - (c.dmg || 0) * .08;
-        const vmax = (offTrack ? 5.0 : (17.2 + draft) * dmgDrag) * (c.boost ? 1.18 : 1);
-        c.v += ((thr * .24 + (c.boost ? .13 : 0)) * dmgDrag - br * .5) * dt;
-        c.v -= (c.v > vmax ? .4 : .015 + c.v * .004) * dt; c.v = Math.max(0, c.v);
-        c.a += steer * YAW * Math.min(1, c.v / 2.5) * (1 - c.v / YAWV) * (offTrack ? .8 : 1) * grip * dt;
-        c.slip = Math.max(0, c.slip * Math.pow(.92, dt) + Math.abs(steer) * Math.max(0, c.v - 5) * .004 * (offTrack ? 2 : 1) / grip);
-        c.v -= Math.abs(steer) * c.v * c.v * .0005 * dt + c.slip * .02 * dt;
-        c.tyre = Math.max(.72, c.tyre - dt * (.00005 + Math.abs(steer) * .00010 + (offTrack ? .00035 : 0)));
-        c.steer = steer; c.braking = br > 0; c.throttle = thr; c.drs = !!c.boost && (c.player ? G.drsAvailable : T.curv[ni] < .05);
-      } else if (c.done || G.phase === 'done') { c.v *= .97; c.braking = true; c.boost = 0; c.drs = false; c.throttle = 0; c.steer *= .9; }
-      c.vx = Math.cos(c.a) * c.v; c.vy = Math.sin(c.a) * c.v;
+      } else {
+        c.steerIn *= Math.pow(.9, dt);
+        if (c.done || G.phase === 'done') { br = .2; c.braking = true; }
+      }
+      c.throttle = thr; c.braking = br > 0; c.boost = wantBoost;
+      if (c.boost) c.ers = Math.max(0, c.ers - dt * .0022);
+      else c.ers = Math.min(1, c.ers + dt * (c.braking ? .004 : .00045));
+      c.drs = c.player ? (G.drsAvailable && c.recover <= 0) : (inDrs(c.idx) && ah.gap < 110);
+      /* --- tyre grip: wear, temperature, compound, surface --- */
+      const surf = offTrack ? .38 : 1;
+      const tempG = 1 - .20 * Math.max(0, c.temp - .92) - .16 * Math.max(0, .45 - c.temp);
+      const tyreG = (.84 + .16 * c.tyre) * tempG * comp.grip * surf;
+      const df = 1 + F1_PHYS.DF * Math.min(1.1, (c.v / F1_PHYS.VMAX) ** 2);
+      const aLat = F1_PHYS.GRIP * df * tyreG * (1 - .22 * c.dmgAero) * (c.awd ? 1.05 : 1);
+      /* --- yaw: steering demand capped by lateral grip; throttle can break the rear loose --- */
+      const steerAng = c.steerIn * maxSteerAngle(Math.abs(c.v), aLat) * (1 - .2 * c.dmgSteer);
+      const omegaD = c.v * Math.tan(steerAng) / F1_PHYS.WB;
+      const omegaGrip = aLat / Math.max(Math.abs(c.v), .8);
+      const slideBoost = (!c.awd && !c.tcs && c.throttle > .35 && !c.braking) ? (.10 + .55 * (1 - c.tyre)) * c.throttle * Math.max(0, 1 - c.v / (F1_PHYS.VMAX * .85)) : 0;
+      const omegaCap = omegaGrip * (1.28 + slideBoost);
+      const omegaT = (Math.max(-omegaCap, Math.min(omegaCap, omegaD)) * Math.min(1, Math.abs(c.v) / 1.1)) + c.spin;
+      c.omega += (omegaT - c.omega) * Math.min(1, .30 * dt);
+      c.a += c.omega * dt;
+      c.spin *= Math.pow(.88, dt); if (Math.abs(c.spin) < .01) c.spin = 0;
+      /* velocity heading follows the car at the grip-limited rate => slip angle when overdriven */
+      const spinAssist = Math.abs(c.slip) > .5 ? 2.4 : 1;
+      const align = omegaGrip * (1.03 + .35 * (1 - c.tyre)) * spinAssist * dt;
+      c.va += Math.max(-align, Math.min(align, _ang(c.a, c.va)));
+      c.slip = _ang(c.a, c.va);
+      c.v -= Math.abs(c.slip) * c.v * 1.35 * dt;
+      /* --- longitudinal: power curve, traction circle, braking, drag --- */
+      const power = F1_PHYS.ACCEL * (1 - Math.pow(Math.max(0, c.v) / F1_PHYS.VMAX, 2.2)) * (1 - .28 * c.dmg) * (.965 + .035 * c.fuel);
+      const traction = aLat * (c.awd ? 2.6 : 2.0);
+      let aLong = 0;
+      if (c.throttle && c.recover <= 0 && !c.done) {
+        let eng = power * c.throttle;
+        if (c.tcs) eng = Math.min(eng, traction);
+        else if (eng > traction * 1.45) { eng = traction * 1.45; c.slip += .004 * dt; }
+        if (c.boost) eng += F1_PHYS.BOOST * Math.max(0, 1 - c.v / F1_PHYS.VMAX);
+        aLong += eng;
+      }
+      if (c.braking) {
+        if (c.v > .02) {
+          const brakeCap = Math.min(F1_PHYS.BRAKE * tyreG, aLat * (c.abs ? 2.8 : 2.1));
+          c.v -= brakeCap * dt * (c.abs ? 1 : .88);
+          if (!c.abs && c.v > F1_PHYS.VMAX * .4) c.slip += .006 * dt;
+        } else if (c.player && c.v > -1.5 && c.recover <= 0) {
+          c.v = Math.max(-1.5, c.v - .012 * dt); // reverse out of the gravel / wall
+        }
+      }
+      c.v += aLong * dt;
+      const draft = ah.target && ah.gap < 130;
+      const dragK = F1_PHYS.DRAG * (c.drs ? .74 : 1) * (draft ? .8 : 1);
+      c.v -= (dragK * c.v * Math.abs(c.v) + F1_PHYS.ROLL * Math.sign(c.v || 1)) * dt;
+      if (offTrack) c.v -= .02 * c.v * dt;
+      c.v = Math.max(-1.6, Math.min(F1_PHYS.VMAX * 1.08, c.v));
+      /* --- fuel, tyre wear + temperature --- */
+      c.fuel = Math.max(0, c.fuel - dt * (.000002 + .000009 * c.throttle));
+      const load = Math.abs(c.slip) * 90 + Math.abs(c.omega * c.v) / Math.max(.02, aLat) * .45 + (offTrack ? 1 : 0);
+      c.tyre = Math.max(.70, c.tyre - dt * comp.wear * (.000012 + load * .000016));
+      const heat = (.25 + Math.abs(c.slip) * 2.6 + (c.braking ? .55 : 0) + (c.throttle ? .28 : 0)) * comp.heat;
+      c.temp += (heat - (.30 + (c.v / F1_PHYS.VMAX) * 1.0)) * .0022 * dt;
+      c.temp = Math.max(.1, Math.min(1.35, c.temp));
+      /* --- gear + rpm --- */
+      const fr = Math.abs(c.v) / F1_PHYS.VMAX;
+      let g; if (c.v < -.1) g = -1; else { g = GEAR_RATIOS.findIndex(r => fr <= r); if (g < 0) g = 7; g += 1; }
+      if (g !== c.gear) { c.gear = g; c.shiftT = 5; }
+      if (c.shiftT > 0) c.shiftT -= dt;
+      const lo = g <= 1 ? 0 : F1_PHYS.VMAX * GEAR_RATIOS[g - 2], hi = g <= 0 ? F1_PHYS.VMAX : F1_PHYS.VMAX * GEAR_RATIOS[g - 1];
+      const within = Math.max(0, Math.min(1.06, (c.v - lo) / Math.max(.001, hi - lo)));
+      c.rpm = Math.min(12000, Math.abs(c.v) < .15 ? 3800 + 3600 * c.throttle : 4200 + within * 8100 - (c.shiftT > 0 ? 1600 : 0));
+      /* --- move + armco barriers --- */
+      c.vx = Math.cos(c.va) * c.v; c.vy = Math.sin(c.va) * c.v;
       c.x += c.vx * dt; c.y += c.vy * dt;
+      const offNow = (c.x - pN[0]) * nx + (c.y - pN[1]) * ny, wall = T.W / 2 + 50;
+      if (Math.abs(offNow) > wall) {
+        const sg = Math.sign(offNow);
+        c.x = pN[0] + nx * sg * (wall - 1.2); c.y = pN[1] + ny * sg * (wall - 1.2);
+        const vn = c.vx * nx * sg + c.vy * ny * sg;
+        if (vn > 0) {
+          const rx = c.vx - 1.7 * vn * nx * sg, ry = c.vy - 1.7 * vn * ny * sg;
+          c.v = Math.hypot(rx, ry) * .74; c.va = Math.atan2(ry, rx);
+        }
+        c.v *= .93; c.dmg = Math.min(1, c.dmg + .05); c.dmgAero = Math.min(1, c.dmgAero + .04);
+        c.spin += sg * .012; c.hit = t;
+        if (c.player && t - c.wallMsg > 1800) { c.wallMsg = t; say('💥 BARRIER CONTACT — car damage', 1500); }
+      }
       c.x = Math.max(10, Math.min(T.worldW - 10, c.x)); c.y = Math.max(10, Math.min(T.worldH - 10, c.y));
-      // lap counting
-      if (c.idx > T.N * .85 && ni < T.N * .15) {
+      /* --- lap + sector timing --- */
+      const crossed = c.idx > T.N * .85 && ni < T.N * .15;
+      if (crossed) {
         c.lap++;
-        if (c.lap >= 1) { const lt = rc - c.lapStart; if (!c.best || lt < c.best) c.best = lt; if (c.player && racing) { const b = best(LAP_KEY, Math.round(lt)); say(`LAP ${c.lap}: ${fmt(lt)}${b.isNew ? ' 🟣 personal best' : ''}`); } }
-        c.lapStart = rc;
+        if (c.lap >= 1) {
+          const lt = rc - c.lapStart;
+          c.last = lt;
+          c.lastSplits = [c.splits[0], c.splits[1], Math.max(0, rc - c.sectorStart)];
+          if (c.lapValid !== false && (!c.best || lt < c.best)) {
+            c.best = lt;
+            if (c.player) {
+              const b = best(LAP_KEY, Math.round(lt));
+              say(`LAP ${c.lap}: ${fmt(lt)}${b.isNew ? ' 🟣 personal best' : ''}`);
+              let saved = false;
+              c.lastSplits.forEach((sp, si) => { if (sp && (!bestSectors[si] || sp < bestSectors[si])) { bestSectors[si] = Math.round(sp); saved = true; } });
+              if (saved) try { localStorage.setItem('arc_' + SEC_KEY, JSON.stringify(bestSectors)); } catch (e) {}
+            }
+          }
+        }
+        c.lapStart = rc; c.lapValid = true; c.splits = [null, null, null]; c.sector = 0; c.sectorStart = rc;
         if (c.lap >= LAPS && !c.done) { c.done = rc + (c.player ? G.penalty : 0); if (c.player) finish(); }
       } else if (c.idx < T.N * .15 && ni > T.N * .85) c.lap--;
-      c.idx = ni; c.offTrack = offTrack; c.dmg = Math.max(0, (c.dmg || 0) - dt * .003);
-      if (c.spin > 0) { c.a += c.spin * .08 * dt; c.spin *= Math.pow(.9, dt); if (Math.abs(c.spin) < .02) c.spin = 0; }
+      if (!crossed) {
+        const secNow = c.idx < T.N / 3 ? 0 : c.idx < T.N * 2 / 3 ? 1 : 2;
+        if (secNow !== c.sector) { if (c.lap >= 0) c.splits[c.sector] = rc - c.sectorStart; c.sector = secNow; c.sectorStart = rc; }
+      }
+      c.idx = ni; c.offTrack = offTrack;
     });
     // car contact (impulse + spin + damage)
     for (let i = 0; i < G.cars.length; i++) for (let j = i + 1; j < G.cars.length; j++) {
@@ -519,23 +675,26 @@ function f1Game(el, api, tid) {
       if (d < minD) {
         const nx = dx / d, ny = dy / d, overlap = minD - d;
         a.x -= nx * overlap / 2; a.y -= ny * overlap / 2; c.x += nx * overlap / 2; c.y += ny * overlap / 2;
-        const avx = Math.cos(a.a) * a.v, avy = Math.sin(a.a) * a.v, cvx = Math.cos(c.a) * c.v, cvy = Math.sin(c.a) * c.v;
+        const avx = Math.cos(a.va) * a.v, avy = Math.sin(a.va) * a.v, cvx = Math.cos(c.va) * c.v, cvy = Math.sin(c.va) * c.v;
         const rel = (avx - cvx) * nx + (avy - cvy) * ny;
         if (rel > 0) {
           const imp = rel * .55;
           const avx2 = avx - imp * nx, avy2 = avy - imp * ny, cvx2 = cvx + imp * nx, cvy2 = cvy + imp * ny;
           a.v = Math.max(0, Math.hypot(avx2, avy2) * .96); c.v = Math.max(0, Math.hypot(cvx2, cvy2) * .96);
+          a.va = Math.atan2(avy2, avx2); c.va = Math.atan2(cvy2, cvx2);
           const tx = -ny, ty = nx;
-          a.spin += (avx2 * tx + avy2 * ty) * .012; c.spin -= (cvx2 * tx + cvy2 * ty) * .012;
+          a.spin += (avx2 * tx + avy2 * ty) * .014; c.spin -= (cvx2 * tx + cvy2 * ty) * .014;
         } else { a.v *= .985; c.v *= .985; }
-        const sev = Math.min(1, (rel + overlap) * .08);
-        a.hit = c.hit = t; a.slip = Math.min(1, a.slip + .2 + sev * .2); c.slip = Math.min(1, c.slip + .2 + sev * .2);
-        a.dmg = Math.min(1, (a.dmg || 0) + sev * .25); c.dmg = Math.min(1, (c.dmg || 0) + sev * .25);
+        const sev = Math.min(1, (rel + overlap) * .10);
+        a.hit = c.hit = t; a.slip = Math.min(1, a.slip + .12 + sev * .2); c.slip = Math.min(1, c.slip + .12 + sev * .2);
+        a.dmg = Math.min(1, a.dmg + sev * .25); c.dmg = Math.min(1, c.dmg + sev * .25);
+        a.dmgAero = Math.min(1, a.dmgAero + sev * .18); c.dmgAero = Math.min(1, c.dmgAero + sev * .18);
         if (a.player || c.player) say(sev > .35 ? '💥 HEAVY CONTACT! wing damage' : 'CONTACT! watch the mirrors', sev > .35 ? 1800 : 1200);
       }
     }
     const p = order().indexOf(G.me) + 1; if (p !== G.lastPos && racing) { G.posPrev = G.lastPos; G.posFlash = t + 1200; G.lastPos = p; }
   };
+
   const order = () => G.cars.slice().sort((p, q) => (p.done && q.done) ? p.done - q.done : p.done ? -1 : q.done ? 1 : prog(q) - prog(p));
   const finish = () => { G.phase = 'done'; const me = G.me, pos = order().indexOf(me) + 1, tt = me.done; const bt = best(RACE_KEY, Math.round(tt));
     OS.notify('Race Control', `Chequered flag! You finished P${pos} in ${fmt(tt)}.`, '🏁'); OS.log(`finished F1 GP in P${pos}`);
@@ -551,7 +710,7 @@ function f1Game(el, api, tid) {
   const draw = () => {
     const { W, H } = st, me = G.me;
     if (r3d) { try { r3d.render(G); } catch (e) { console.error(e); } ctx.clearRect(0, 0, W, H); } else {
-      const sc = Math.max(.55, Math.min(1.1, Math.min(W, H) / 560)) * (1 - Math.min(.12, me.v / 90));
+      const sc = Math.max(.55, Math.min(1.1, Math.min(W, H) / 560)) * (1 - Math.min(.12, me.v / 9.7 * .12));
       const camX = me.x + Math.cos(me.a) * 60, camY = me.y + Math.sin(me.a) * 60;
       ctx.fillStyle = TH.grass || '#2f6b32'; ctx.fillRect(0, 0, W, H);
       ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.translate(-camX, -camY);
@@ -564,44 +723,114 @@ function f1Game(el, api, tid) {
       ctx.restore();
     }
     const pos = order().indexOf(me) + 1, lap = Math.max(1, Math.min(LAPS, me.lap + 1));
+    const racing = G.phase === 'race' || G.phase === 'done';
     const elapsed = G.phase === 'done' && me.done ? me.done - G.penalty : G.clock;
+    const rc = G.clock, lapElapsed = me.lap >= 0 ? Math.max(0, rc - me.lapStart) : 0;
+    const comp = F1_TYRES[me.compKey] || F1_TYRES.medium;
+    const kmh = Math.round(Math.abs(me.v) * KMH);
+    const thr = Math.max(0, Math.min(1, me.throttle)), brk = me.braking ? 1 : 0;
     ctx.textAlign = 'left';
-    panel(8, 8, 184, 82);
-    ctx.fillStyle = '#6cb6ff'; ctx.font = '800 27px Inter'; ctx.fillText(`P${pos}`, 16, 38);
-    ctx.fillStyle = '#c4c4c4'; ctx.font = '600 10px JetBrains Mono'; ctx.fillText(`/${G.cars.length}   LAP ${lap}/${LAPS}`, 62, 36);
-    ctx.fillStyle = '#eaeaea'; ctx.font = '700 13px JetBrains Mono'; ctx.fillText(fmt(elapsed) + (G.penalty ? '  +5s' : ''), 16, 58);
-    ctx.fillStyle = '#7c7c7c'; ctx.font = '600 9px JetBrains Mono'; ctx.fillText(`BEST ${me.best ? fmt(me.best) : '—'}   RACE ${raceBest ? fmt(raceBest) : '—'}`, 16, 76);
-    if (G.posFlash && now() < G.posFlash) { ctx.fillStyle = pos < G.posPrev ? '#57d98b' : '#f06a5a'; ctx.font = '800 11px JetBrains Mono'; ctx.fillText(pos < G.posPrev ? '▲ POSITION' : '▼ POSITION', 116, 56); }
-    panel(W - 146, 8, 138, 104, .62);
-    ctx.globalAlpha = .9; ctx.drawImage(mini, W - 142, 12); ctx.globalAlpha = 1;
+
+    /* ---------- timing tower (top left) ---------- */
+    panel(8, 8, 196, 84);
+    ctx.fillStyle = pos === 1 ? '#e8c468' : '#6cb6ff'; ctx.font = '800 27px Inter'; ctx.fillText(`P${pos}`, 16, 38);
+    ctx.fillStyle = '#9a9a9a'; ctx.font = '600 10px JetBrains Mono'; ctx.fillText(`/${G.cars.length}   LAP ${lap}/${LAPS}`, 64, 36);
+    ctx.fillStyle = '#f2f2f2'; ctx.font = '700 15px JetBrains Mono'; ctx.fillText(fmt(elapsed) + (G.penalty ? ' +5s' : ''), 16, 59);
+    ctx.fillStyle = '#7c7c7c'; ctx.font = '600 9px JetBrains Mono';
+    ctx.fillText(`BEST ${me.best ? fmt(me.best) : '—'}`, 16, 79);
+    ctx.fillText(`RACE ${raceBest ? fmt(raceBest) : '—'}`, 108, 79);
+    if (G.posFlash && now() < G.posFlash) { ctx.fillStyle = pos < G.posPrev ? '#57d98b' : '#f06a5a'; ctx.font = '800 10px JetBrains Mono'; ctx.fillText(pos < G.posPrev ? '▲ GAIN' : '▼ LOST', 150, 51); }
+
+    /* ---------- sector / lap-time strip (top centre) ---------- */
+    const sw = 316, sx = W / 2 - sw / 2;
+    panel(sx, 8, sw, 62, .74);
+    for (let si = 0; si < 3; si++) {
+      const bx = sx + 8 + si * 66, done = me.splits[si], best = bestSectors[si];
+      const running = !done && me.sector === si && racing && me.lap >= 0 && lapElapsed > 400;
+      ctx.fillStyle = '#6f6f6f'; ctx.font = '700 8px JetBrains Mono'; ctx.fillText('S' + (si + 1), bx, 22);
+      ctx.fillStyle = done ? '#dcdcdc' : running ? '#e8c468' : '#4a4a4a'; ctx.font = '700 12px JetBrains Mono';
+      ctx.fillText(done ? fmt(done) : running ? fmt(rc - me.sectorStart) : '—', bx, 37);
+      if (done && best) { const dl = done - best; ctx.fillStyle = dl < -20 ? '#cba6f7' : dl > 20 ? '#f06a5a' : '#7c7c7c'; ctx.font = '600 8px JetBrains Mono'; ctx.fillText((dl >= 0 ? '+' : '−') + Math.abs(dl / 1000).toFixed(2), bx, 49); }
+      else if (best) { ctx.fillStyle = '#4a4a4a'; ctx.font = '600 8px JetBrains Mono'; ctx.fillText('·' + (best / 1000).toFixed(2), bx, 49); }
+    }
+    ctx.fillStyle = '#2a2a2a'; ctx.fillRect(sx + 204, 16, 1, 38);
+    const optimal = bestSectors.every(x => x) ? bestSectors.reduce((a, b) => a + b, 0) : null;
+    const predicted = me.lap >= 0 && lapElapsed > 2500 && me.idx > T.N * .12 && !me.done ? Math.min(600000, lapElapsed / Math.max(.12, Math.min(1, me.idx / T.N))) : null;
+    const row = [['LAST', me.last, '#dcdcdc'], ['BEST', me.best, '#cba6f7'], ['OPT', optimal, '#57d98b'], ['PRED', predicted, '#3daee9']];
+    row.forEach(([lb, v, col], i) => {
+      const bx = sx + 212 + (i % 2) * 54, by = 27 + Math.floor(i / 2) * 20;
+      ctx.fillStyle = '#6f6f6f'; ctx.font = '700 7px JetBrains Mono'; ctx.fillText(lb, bx, by - 6);
+      ctx.fillStyle = v ? col : '#4a4a4a'; ctx.font = '700 9px JetBrains Mono'; ctx.fillText(v ? (v / 1000).toFixed(2) : '—', bx, by + 4);
+    });
+
+    /* ---------- minimap (top right) ---------- */
+    panel(W - 146, 8, 138, 112, .82);
+    ctx.globalAlpha = .92; ctx.drawImage(mini, W - 142, 12); ctx.globalAlpha = 1;
     G.cars.forEach(c => { ctx.fillStyle = c.player ? '#6cb6ff' : c.col; ctx.beginPath(); ctx.arc(W - 139 + c.x * MX, 12 + c.y * MY, c.player ? 4 : 3, 0, 7); ctx.fill(); });
-    ctx.fillStyle = '#7c7c7c'; ctx.font = '700 9px JetBrains Mono'; ctx.fillText(T.short.toUpperCase(), W - 136, 22);
-    panel(8, H - 108, 224, 94);
-    ctx.fillStyle = me.offTrack ? '#f06a5a' : '#eaeaea'; ctx.font = '800 35px Inter'; ctx.fillText(Math.round(me.v * 22), 16, H - 60);
-    ctx.fillStyle = '#7c7c7c'; ctx.font = '700 10px JetBrains Mono'; ctx.fillText('KM/H', 80, H - 63);
-    ctx.fillStyle = '#6cb6ff'; ctx.font = '800 18px JetBrains Mono'; ctx.fillText('G' + Math.max(1, Math.min(8, Math.floor(me.v * 1.6) + 1)), 184, H - 60);
-    ctx.fillStyle = '#7c7c7c'; ctx.font = '700 8px JetBrains Mono'; ctx.fillText('ERS', 16, H - 44); bar(42, H - 48, 174, 5, me.ers, me.ers > .2 ? '#3daee9' : '#f06a5a');
-    ctx.fillStyle = '#7c7c7c'; ctx.fillText('TYRE', 16, H - 29); bar(42, H - 33, 118, 4, me.tyre, me.tyre > .55 ? '#57d98b' : '#e8c468');
-    ctx.fillText('DMG', 166, H - 29); bar(190, H - 33, 26, 4, me.dmg || 0, (me.dmg || 0) > .45 ? '#f06a5a' : '#e8c468');
-    if (me.drs) { ctx.fillStyle = '#57d98b'; ctx.fillText('DRS OPEN', 126, H - 44); }
-    else if (G.drsAvailable) { ctx.fillStyle = '#6cb6ff'; ctx.fillText('DRS READY', 126, H - 44); }
-    if (me.braking) { ctx.fillStyle = '#f06a5a'; ctx.fillText('BRAKE', 184, H - 16); }
+    ctx.fillStyle = '#8a8a8a'; ctx.font = '700 8px JetBrains Mono'; ctx.fillText(T.short.toUpperCase(), W - 142, 112);
+
+    /* ---------- speed + gear + revs (bottom left) ---------- */
+    panel(8, H - 106, 240, 98);
+    const segs = 20, segW = (224 - (segs - 1) * 2) / segs;
+    for (let i = 0; i < segs; i++) {
+      const on = me.rpm / 12000 > (i + .5) / segs;
+      ctx.fillStyle = on ? (i > 16 ? '#f06a5a' : i > 13 ? '#e8c468' : '#3daee9') : 'rgba(255,255,255,.08)';
+      ctx.fillRect(16 + i * (segW + 2), H - 100, segW, 4);
+    }
+    ctx.fillStyle = me.offTrack ? '#f06a5a' : '#f2f2f2'; ctx.font = '800 40px Inter'; ctx.textAlign = 'right';
+    ctx.fillText(String(kmh), 118, H - 58);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#7c7c7c'; ctx.font = '700 9px JetBrains Mono'; ctx.fillText('KM/H', 16, H - 42);
+    if (me.drs || G.drsAvailable) { ctx.fillStyle = me.drs ? '#57d98b' : '#3daee9'; ctx.font = '800 10px JetBrains Mono'; ctx.fillText(me.drs ? 'DRS OPEN' : 'DRS READY', 50, H - 42); }
+    // gear
+    rr(130, H - 88, 40, 44, 8); ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fill(); ctx.strokeStyle = '#3daee955'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#f2f2f2'; ctx.font = '800 24px JetBrains Mono';
+    ctx.fillText(me.gear === -1 ? 'R' : me.v < .15 && !me.throttle ? 'N' : String(me.gear), 150, H - 60);
+    ctx.fillStyle = '#6f6f6f'; ctx.font = '700 7px JetBrains Mono'; ctx.fillText('GEAR', 150, H - 49);
+    // pedals
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#6f6f6f'; ctx.font = '700 7px JetBrains Mono'; ctx.fillText('THR', 182, H - 84);
+    bar(204, H - 88, 36, 4, thr, '#57d98b');
+    ctx.fillText('BRK', 182, H - 73);
+    bar(204, H - 77, 36, 4, brk, '#f06a5a');
+    // ERS
+    ctx.fillText('ERS', 182, H - 62); bar(204, H - 66, 36, 4, me.ers, me.ers > .2 ? '#3daee9' : '#f06a5a');
+    ctx.fillStyle = '#8a8a8a'; ctx.font = '600 8px JetBrains Mono';
+    ctx.fillText(`SLIP ${Math.min(89, Math.abs(me.slip) * 57.3).toFixed(0)}°`, 16, H - 22);
+    ctx.fillStyle = me.slip > .28 ? '#f06a5a' : '#4a4a4a';
+    ctx.fillText(me.slip > .28 ? 'OVERSTEER' : me.offTrack ? 'OFF TRACK' : '', 82, H - 22);
+
+    /* ---------- tyre / fuel / damage (bottom right) ---------- */
+    panel(W - 184, H - 106, 176, 98);
+    ctx.beginPath(); ctx.arc(W - 166, H - 82, 12, 0, 7); ctx.fillStyle = comp.col; ctx.fill();
+    ctx.fillStyle = '#151515'; ctx.font = '800 11px JetBrains Mono'; ctx.textAlign = 'center';
+    ctx.fillText(comp.name[0], W - 166, H - 78); ctx.textAlign = 'left';
+    ctx.fillStyle = '#7c7c7c'; ctx.font = '700 8px JetBrains Mono'; ctx.fillText('TYRE ' + comp.name, W - 146, H - 88);
+    bar(W - 146, H - 82, 124, 4, me.tyre, me.tyre > .55 ? '#57d98b' : me.tyre > .3 ? '#e8c468' : '#f06a5a');
+    const tempCol = me.temp > 1.05 ? '#f06a5a' : me.temp > .55 ? '#57d98b' : '#3daee9';
+    ctx.fillStyle = '#6f6f6f'; ctx.font = '700 7px JetBrains Mono'; ctx.fillText('TEMP', W - 146, H - 68); bar(W - 112, H - 72, 90, 4, (me.temp - .1) / 1.2, tempCol);
+    ctx.fillText('FUEL', W - 146, H - 54); bar(W - 112, H - 58, 90, 4, me.fuel, '#3daee9');
+    ctx.fillText('DMG', W - 146, H - 40); bar(W - 112, H - 44, 90, 4, me.dmg || 0, (me.dmg || 0) > .45 ? '#f06a5a' : '#e8c468');
+    ctx.fillStyle = '#6f6f6f'; ctx.fillText('AERO', W - 146, H - 26); bar(W - 112, H - 30, 90, 4, 1 - (me.dmgAero || 0), (me.dmgAero || 0) > .35 ? '#f06a5a' : '#57d98b');
+    if (me.recover > 0) { ctx.fillStyle = '#e8c468'; ctx.font = '700 8px JetBrains Mono'; ctx.fillText('RESETTING…', W - 146, H - 13); }
+
+    /* ---------- start lights / messages ---------- */
     if (G.phase === 'lights' && r3d) {
-      panel(W / 2 - 172, 10, 344, 32, .7); ctx.textAlign = 'center'; ctx.fillStyle = '#eaeaea'; ctx.font = '600 11px JetBrains Mono';
-      ctx.fillText(`START LIGHTS ${G.lights}/5 · ↑/W = throttle`, W / 2, 31); ctx.textAlign = 'left';
+      panel(W / 2 - 172, 78, 344, 30, .7); ctx.textAlign = 'center'; ctx.fillStyle = '#eaeaea'; ctx.font = '600 11px JetBrains Mono';
+      ctx.fillText(`START LIGHTS ${G.lights}/5 · ↑/W = throttle`, W / 2, 97); ctx.textAlign = 'left';
     } else if (G.phase === 'lights') {
       const lw = 34, gx = W / 2 - (lw * 5 + 32) / 2; ctx.fillStyle = 'rgba(17,17,27,.9)'; ctx.fillRect(gx - 8, 40, lw * 5 + 48, lw + 22);
       for (let i = 0; i < 5; i++) { ctx.fillStyle = i < G.lights ? '#ff1f3d' : '#3a1418'; ctx.beginPath(); ctx.arc(gx + 12 + i * (lw + 8) + lw / 2 - 8, 40 + 11 + lw / 2, lw / 2, 0, 7); ctx.fill(); }
       ctx.font = '600 11px JetBrains Mono'; ctx.fillStyle = '#b8b8b8'; ctx.textAlign = 'center'; ctx.fillText('wait for lights out… (↑ / W = throttle)', W / 2, 40 + lw + 40); ctx.textAlign = 'left';
     }
-    if (G.msg && now() < G.msgUntil) { ctx.font = '800 18px Inter'; ctx.textAlign = 'center'; const w = ctx.measureText(G.msg).width + 30; ctx.fillStyle = 'rgba(17,17,27,.85)'; ctx.fillRect(W / 2 - w / 2, H - 132, w, 34); ctx.fillStyle = '#e8c468'; ctx.fillText(G.msg, W / 2, H - 109); ctx.textAlign = 'left'; }
+    if (G.msg && now() < G.msgUntil) { ctx.font = '800 18px Inter'; ctx.textAlign = 'center'; const w = ctx.measureText(G.msg).width + 30; ctx.fillStyle = 'rgba(17,17,27,.85)'; ctx.fillRect(W / 2 - w / 2, H - 142, w, 34); ctx.fillStyle = '#e8c468'; ctx.fillText(G.msg, W / 2, H - 119); ctx.textAlign = 'left'; }
   };
   // touch controls
   const pad = OS.h(`<div class="absolute bottom-2 inset-x-2 flex justify-between pointer-events-none select-none ${matchMedia('(pointer:coarse)').matches || OS.isMobile() ? '' : 'hidden'}">
     <div class="flex gap-2 pointer-events-auto"><button data-k="left" class="w-16 h-16 rounded-2xl bg-crust/70 text-2xl">◀</button><button data-k="right" class="w-16 h-16 rounded-2xl bg-crust/70 text-2xl">▶</button></div>
     <div class="flex gap-1 pointer-events-auto"><button data-k="boost" class="w-14 h-16 rounded-2xl bg-blue/70 text-[10px] font-bold">ERS</button><button data-k="down" class="w-16 h-16 rounded-2xl bg-red/60 text-sm font-bold">BRAKE</button><button data-k="up" class="w-16 h-16 rounded-2xl bg-green/60 text-sm font-bold text-crust">GAS</button></div></div>`);
   el.appendChild(pad); pad.querySelectorAll('[data-k]').forEach(bn => { const k = bn.dataset.k; bn.addEventListener('pointerdown', e => { e.preventDefault(); touch[k] = true; }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bn.addEventListener(ev, () => touch[k] = false)); });
-  el.appendChild(OS.h(`<div class="absolute bottom-2 left-1/2 -translate-x-1/2 font-mono text-[10px] text-text/60 pointer-events-none hidden sm:block">↑/W gas · ↓/S brake · ←→/AD steer · SHIFT ERS/DRS · C camera</div>`));
+  el.appendChild(OS.h(`<div class="absolute bottom-2 left-1/2 -translate-x-1/2 font-mono text-[10px] text-text/60 pointer-events-none hidden sm:block">↑/W gas · ↓/S brake · ←→/AD steer · SHIFT ERS/DRS · R reset · C camera</div>`));
   // 3D view (three.js). Falls back to the 2D view if WebGL or the CDN is unavailable.
   let r3d = null; const camBtn = OS.h(`<button class="absolute top-[96px] left-2 chip !bg-crust/80 z-[5] hidden">🎥 <span>camera</span> <span class="text-overlay">(C)</span></button>`); el.appendChild(camBtn);
   const loading = OS.h(`<div class="absolute top-2 left-1/2 -translate-x-1/2 chip !bg-crust/80 z-[5]">loading 3D…</div>`); el.appendChild(loading);
@@ -704,14 +933,27 @@ OS.app({ id: 'arcade', title: 'Arcade', icon: '🏎️', label: 'Arcade', sub: '
       stage.querySelectorAll('[data-g]').forEach(x => x.onclick = () => play(x.dataset.g)); };
     function pickRace() {
       clean(); title.textContent = '🏎️ choose circuit';
+      const su = loadF1Setup();
+      const chipBtn = (lb, on, attr) => `<button ${attr} class="chip !text-[10px] font-mono ${on ? '!bg-blue !text-crust font-bold' : '!bg-surface/60 text-overlay'}">${lb}</button>`;
       stage.innerHTML = `<div class="h-full overflow-auto p-4"><div class="flex items-start justify-between gap-3 mb-3">
         <div><div class="text-xl font-extrabold">Choose your circuit</div><div class="text-[12px] text-overlay">Longer, faster layouts. Best times are saved per track.</div></div>
         <button data-menu class="chip">← games</button></div>
+        <div class="mb-3 rounded-2xl border border-surface bg-surface/40 p-2.5">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px]">
+            <span class="flex items-center gap-1.5"><span class="text-overlay">DRIVE</span>${chipBtn('RWD', su.drive === 'rwd', 'data-set="drive" data-val="rwd"')}${chipBtn('AWD', su.drive === 'awd', 'data-set="drive" data-val="awd"')}</span>
+            <span class="flex items-center gap-1.5"><span class="text-overlay">TYRE</span>${chipBtn('S', su.tyres === 'soft', 'data-set="tyres" data-val="soft"')}${chipBtn('M', su.tyres === 'medium', 'data-set="tyres" data-val="medium"')}${chipBtn('H', su.tyres === 'hard', 'data-set="tyres" data-val="hard"')}</span>
+            <span class="flex items-center gap-1.5"><span class="text-overlay">ASSISTS</span>${chipBtn('TCS', !!su.tcs, 'data-tog="tcs"')}${chipBtn('ABS', !!su.abs, 'data-tog="abs"')}${chipBtn('LINE', !!su.line, 'data-tog="line"')}</span>
+            <span class="flex items-center gap-1.5"><span class="text-overlay">LAPS</span>${[1, 2, 3].map(n => chipBtn(String(n), +su.laps === n, `data-set="laps" data-val="${n}"`)).join('')}</span>
+          </div>
+          <div class="mt-1.5 text-[10px] font-mono text-overlay">AWD + assists tame the car; RWD without TCS will bite. Tyres wear over the race.</div>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${F1_TRACKS.map(t => `<button data-track="${t.id}" class="text-left rounded-2xl p-4 bg-surface/50 hover:bg-surface border border-surface transition">
-          <div class="flex items-start justify-between gap-2"><div class="text-2xl">${t.icon}</div><div class="text-right font-mono text-[10px] text-overlay">${t.km}<br/>${t.tag}</div></div>
-          <div class="font-bold mt-2">${t.name}</div><div class="text-[12px] text-overlay mt-1">${t.desc}</div>
-          <div class="mt-3 chip inline-block !bg-mauve !text-crust font-bold">▶ race here</div></button>`).join('')}</div></div>`;
+          <div class="flex items-start justify-between gap-2"><div class="flex gap-1.5 text-2xl">${t.icon}</div><div class="text-right font-mono text-[10px] text-overlay">${t.km}<br/>${t.tag}</div></div>
+          <div class="flex items-center gap-2"><div class="font-bold mt-2">${t.name}</div></div><div class="text-[12px] text-overlay mt-1">${t.desc}</div>
+          <div class="flex items-center justify-between mt-3"><span class="chip inline-block !bg-mauve !text-crust font-bold">▶ race here</span><span class="font-mono text-[10px] text-overlay text-right">PB ${best('f1race_' + t.id).best ? fmt(best('f1race_' + t.id).best) : '—'}<br/>best lap ${best('f1lap2_' + t.id).best ? fmt(best('f1lap2_' + t.id).best) : '—'}</span></div></button>`).join('')}</div></div>`;
       stage.querySelectorAll('[data-track]').forEach(x => x.onclick = () => play('race', x.dataset.track));
+      stage.querySelectorAll('[data-set]').forEach(x => x.onclick = () => { su[x.dataset.set] = x.dataset.set === 'laps' ? +x.dataset.val : x.dataset.val; saveF1Setup(su); pickRace(); });
+      stage.querySelectorAll('[data-tog]').forEach(x => x.onclick = () => { su[x.dataset.tog] = !su[x.dataset.tog]; saveF1Setup(su); pickRace(); });
       stage.querySelector('[data-menu]').onclick = menu;
     }
     const play = (id, tid) => {

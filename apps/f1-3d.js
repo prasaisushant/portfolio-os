@@ -9,7 +9,7 @@ OS.F1_3D = (THREE, T, el) => {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = NIGHT ? 1.25 : 1.1;
-  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.enabled = !mob;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.className = 'absolute inset-0 w-full h-full block';
   el.prepend(renderer.domElement);
@@ -62,18 +62,67 @@ OS.F1_3D = (THREE, T, el) => {
   const sun = new THREE.DirectionalLight(TH.sun ?? 0xfff0d4, NIGHT ? .8 : 2.15);
   sun.position.set(cx + 900, 1700, cz + 450);
   if (!mob) {
-    sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-    const s = sun.shadow.camera, R = Math.max(T.worldW, T.worldH) * .62;
-    s.left = -R; s.right = R; s.top = R; s.bottom = -R; s.near = 200; s.far = 4200;
-    sun.shadow.bias = -.00035; sun.target.position.set(cx, 0, cz); scene.add(sun.target);
+    // tight shadow frustum that follows the player, so 1536px covers ~±260 units only
+    sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);
+    const s = sun.shadow.camera;
+    s.left = -260; s.right = 260; s.top = 260; s.bottom = -260; s.near = 60; s.far = 2200;
+    sun.shadow.bias = -.0004; sun.shadow.normalBias = 2.5;
+    scene.add(sun.target);
   }
   scene.add(sun);
   const fill = new THREE.DirectionalLight(NIGHT ? 0x6f8fd8 : 0x9fc8ff, NIGHT ? .7 : .45); fill.position.set(cx - 800, 600, cz - 900); scene.add(fill);
+  const envTex = canvasTex(512, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, NIGHT ? '#0a1222' : '#2f71c4'); gr.addColorStop(.46, NIGHT ? '#22304a' : '#a9cbea');
+    gr.addColorStop(.5, NIGHT ? '#141b28' : '#e4dccb'); gr.addColorStop(.54, NIGHT ? '#101720' : '#6f7a5c');
+    gr.addColorStop(1, NIGHT ? '#0b100d' : '#3d5c33');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    // a soft sun blob so paintwork catches a highlight
+    const sun = g.createRadialGradient(w * .68, h * .24, 2, w * .68, h * .24, 46);
+    sun.addColorStop(0, NIGHT ? 'rgba(190,210,255,.9)' : 'rgba(255,246,214,1)'); sun.addColorStop(1, 'rgba(255,240,200,0)');
+    g.fillStyle = sun; g.fillRect(w * .68 - 46, h * .24 - 46, 92, 92);
+    if (!NIGHT) for (let i = 0; i < 9; i++) { // a few cloud bands reflected in the bodywork
+      const x = Math.random() * w, y = h * (.12 + Math.random() * .22), r = 18 + Math.random() * 30;
+      const cg = g.createRadialGradient(x, y, 1, x, y, r); cg.addColorStop(0, 'rgba(255,255,255,.55)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = cg; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  });
+  envTex.mapping = THREE.EquirectangularReflectionMapping;
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer); pmrem.compileEquirectangularShader();
+    const envRT = pmrem.fromEquirectangular(envTex);
+    scene.environment = envRT.texture;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = NIGHT ? .55 : .85;
+    pmrem.dispose();
+  } catch (e) { console.warn('env reflections unavailable', e); }
   const glowTex = canvasTex(128, 128, (g, w) => { const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, 'rgba(255,248,220,1)'); gr.addColorStop(.18, 'rgba(255,226,160,.75)'); gr.addColorStop(1, 'rgba(255,210,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
   const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
   sunSprite.scale.set(900, 900, 1); sunSprite.position.set(cx + 2600, 2100, cz - 2400);
   if (NIGHT) { sunSprite.material.color.setHex(0xbcd2ff); sunSprite.material.opacity = .5; }
   scene.add(sunSprite);
+
+  /* ---------- clouds (day) / stars (night) ---------- */
+  if (!NIGHT) {
+    const cloudTex = canvasTex(256, 128, (g, w, h) => {
+      for (let i = 0; i < 26; i++) {
+        const x = rnd(20, w - 20), y = rnd(24, h - 24), r = rnd(14, 34);
+        const cg = g.createRadialGradient(x, y, 1, x, y, r);
+        cg.addColorStop(0, 'rgba(255,255,255,.62)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = cg; g.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    });
+    for (let i = 0; i < 18; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: rnd(.45, .8), depthWrite: false, fog: false }));
+      sp.scale.set(rnd(900, 2000), rnd(280, 620), 1);
+      sp.position.set(cx + rnd(-9000, 9000), rnd(1500, 3200), cz + rnd(-9000, 9000));
+      scene.add(sp);
+    }
+  } else {
+    const sp = [], st = new THREE.BufferGeometry();
+    for (let i = 0; i < 900; i++) { const th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random()), r = 17000; sp.push(Math.cos(th) * Math.sin(ph) * r, Math.cos(ph) * r, Math.sin(th) * Math.sin(ph) * r); }
+    st.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+    scene.add(new THREE.Points(st, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 34, sizeAttenuation: true, fog: false, transparent: true, opacity: .9 })));
+  }
 
   /* ---------- ground ---------- */
   const GS = Math.max(24000, Math.max(T.worldW, T.worldH) * 2.6);
@@ -117,6 +166,25 @@ OS.F1_3D = (THREE, T, el) => {
   [-1, 1].forEach(sd => strip(sd * (HW - 1), sd * (HW + 10), .52, .84, i => (Math.floor(i / 2) % 2 ? 0xe0112b : 0xf5f5f5), corner));
   T.drs.forEach(([a, b]) => [-1, 1].forEach(sd => strip(sd * (HW - 5), sd * (HW + 1), .56, .56, () => 0x3daee9,
     i => i / N >= a && i / N <= b, new THREE.MeshBasicMaterial({ color: 0x3daee9, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }))));
+  /* racing line overlay (enabled from the setup screen) */
+  const lineMesh = (() => {
+    const pos = [], idx = [];
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N, a = P[i], b = P[j], na = nrm(i), o = T.line[i] || 0;
+      const vx = b[0] - a[0], vy = b[1] - a[1], L = Math.hypot(vx, vy) || 1, w = 1.7;
+      const px = -vy / L * w, pz = vx / L * w;
+      const lx = a[0] + na[0] * o, lz = a[1] + na[1] * o;
+      pos.push(lx - px, .62, lz - pz, lx + px, .62, lz + pz);
+      const k = 2 * i, k2 = 2 * j;
+      idx.push(k, k + 1, k2, k2, k + 1, k2 + 1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x57d98b, transparent: true, opacity: .42, side: THREE.DoubleSide, depthWrite: false }));
+    m.visible = false; m.renderOrder = 2; scene.add(m); return m;
+  })();
+
   [-1, 1].forEach(sd => {
     strip(sd * (HW + 52), sd * (HW + 52), .4, 10, i => (Math.floor(i / 6) % 2 ? 0xf0f0f0 : 0x1e66f5));
     strip(sd * (HW + 52), sd * (HW + 48), 10, 10, () => 0xcfd3da);
@@ -267,7 +335,9 @@ OS.F1_3D = (THREE, T, el) => {
   const makeCar = c => {
     const g = new THREE.Group();
     const base = new THREE.Color(c.col);
-    const paint = new THREE.MeshStandardMaterial({ color: base, roughness: .28, metalness: .55 });
+    const paint = new THREE.MeshPhysicalMaterial({ color: base, roughness: .30, metalness: .55, clearcoat: 1, clearcoatRoughness: .10, envMapIntensity: 1.15 });
+    const brakeGlow = new THREE.SpriteMaterial({ map: glowTex, color: 0xff6a2a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    const blurMat = new THREE.MeshBasicMaterial({ color: 0x26262c, transparent: true, opacity: 0, depthWrite: false });
     const accent = new THREE.MeshStandardMaterial({ color: base.clone().lerp(new THREE.Color(0xffffff), .55), roughness: .3, metalness: .4 });
     const black = carbon;
     const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); g.add(mesh); return mesh; };
@@ -309,6 +379,7 @@ OS.F1_3D = (THREE, T, el) => {
     box(g, carbon, 4, .8, .8, -1.6, 11, 0);
     /* wheels: steering group → spin group → tyre */
     const wheels = [], fronts = [];
+    const compCol = { soft: 0xe0112b, medium: 0xe8c468, hard: 0xd7dbe2 }[c.compKey] || 0xe8c468;
     [[16, 11, 4.8, 4.8, true], [16, -11, 4.8, 4.8, true], [-14, 11.5, 5.5, 7, false], [-14, -11.5, 5.5, 7, false]].forEach(([x, z, r, w, front]) => {
       const steerG = new THREE.Group(); steerG.position.set(x, r, z);
       const spinG = new THREE.Group();
@@ -316,14 +387,20 @@ OS.F1_3D = (THREE, T, el) => {
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * .58, r * .58, w + .2, 12), rimMat); rim.rotation.x = Math.PI / 2; spinG.add(rim);
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * .4, r * .4, w + .4, 12), brakeMat); disc.rotation.x = Math.PI / 2; disc.visible = false; spinG.add(disc);
       for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(r * .85, .5, .6), chrome); sp.rotation.z = k * Math.PI * 2 / 5; sp.position.z = (z > 0 ? w / 2 : -w / 2) + .2; spinG.add(sp); }
+      const band = new THREE.Mesh(new THREE.RingGeometry(r * .60, r * .95, 18), new THREE.MeshBasicMaterial({ color: compCol, side: THREE.DoubleSide }));
+      band.position.z = (z > 0 ? 1 : -1) * (w / 2 + .06); spinG.add(band);
+      // wheel-motion blur disc + brake heat glow
+      const blur = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, w * 1.02, 18, 1, true), blurMat);
+      blur.rotation.x = Math.PI / 2; blur.visible = false; spinG.add(blur);
+      const glow = new THREE.Sprite(brakeGlow.clone()); glow.scale.set(13, 13, 1); glow.position.set(0, 0, (z > 0 ? w / 2 : -w / 2) + 1.2); spinG.add(glow);
       steerG.add(spinG); g.add(steerG);
-      wheels.push({ spinG, disc }); if (front) fronts.push(steerG);
+      wheels.push({ spinG, disc, blur, glow }); if (front) fronts.push(steerG);
       box(g, chrome, 7, .6, .6, x - 4, r + (front ? 2 : 3), z * .68);
     });
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(58, 30), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .34, depthWrite: false }));
-    shadow.rotation.x = -Math.PI / 2; shadow.position.y = .72; g.add(shadow);
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = .72; shadow.visible = mob; g.add(shadow);
     if (!c.player) g.add(label(c.drv));
-    g.userData = { wheels, fronts, helmet, visor, flap, exhaust, accel: 0 };
+    g.userData = { wheels, fronts, helmet, visor, flap, exhaust, accel: 0, blurMat };
     g.traverse(o => { if (o.isMesh && o !== shadow) o.castShadow = !mob; });
     g.scale.setScalar(.55);
     scene.add(g); return g;
@@ -397,7 +474,15 @@ OS.F1_3D = (THREE, T, el) => {
         const u = m.userData, fx = Math.cos(c.a), fz = Math.sin(c.a);
         m.position.set(c.x, 0, c.y); m.rotation.y = -c.a;
         m.rotation.z = -(c.steer || 0) * .05 * Math.min(1, c.v / 5);
-        u.wheels.forEach((w, i) => { w.spinG.rotation.z -= c.v * .22 * (i > 1 ? 1.1 : 1) * dt; w.disc.visible = !!c.braking; });
+        const spd = Math.abs(c.v), glowK = c.braking && spd > 1.5 ? Math.min(1, spd / 5) : 0;
+        u.wheels.forEach((w, i) => {
+          w.spinG.rotation.z -= c.v * .22 * (i > 1 ? 1.1 : 1) * dt;
+          w.disc.visible = !!c.braking;
+          w.blur.visible = spd > 2.2;
+          w.glow.material.opacity = glowK * .5;
+          w.glow.scale.setScalar(11 + glowK * 7);
+        });
+        u.blurMat.opacity = Math.min(.55, Math.max(0, (spd - 2.2) / 8) * .55);
         u.fronts.forEach(w => w.rotation.y = (c.steer || 0) * .38);
         u.helmet.visible = !(c.player && camMode === 2);
         u.visor.visible = u.helmet.visible;
@@ -432,6 +517,8 @@ OS.F1_3D = (THREE, T, el) => {
       cam.fov = 60 + Math.min(16, sp * 1.5) * (camMode === 3 || camMode === 4 ? 0 : 1);
       cam.updateProjectionMatrix(); cam.lookAt(lk);
       sky.position.copy(cam.position);
+      if (!mob) { sun.position.set(me.x + 420, 820, me.y + 240); sun.target.position.set(me.x, 0, me.y); sun.target.updateMatrixWorld(); }
+      lineMesh.visible = !!G.line;
       renderer.render(scene, cam);
     },
     dispose() {

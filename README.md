@@ -120,7 +120,13 @@ It is automatically added to the desktop, dock, phone home screen, launcher (Alt
 Push an entry to `GAMES` in `apps/arcade.js`: `{ id, name, icon, color, desc, start(el, api) { …; return stop; } }`.
 `api.overlay(html)` shows an end screen, `api.menu()` goes back to the game list.
 
-The F1 race has its own physics and renderer: four wide, real-layout-inspired circuits built from OpenStreetMap circuit geometry — Kathmandu/Baku-style home street GP, Everest/Monza-style speed temple, Monsoon/Shanghai-style night GP, and Ridgeway/Sepang-style endurance loop (~32–35 km each at game scale, two laps per race) — with start lights, DRS zones, ERS deployment (Shift), tyre wear, car-to-car collisions and five cameras (`C` cycles them). Best lap and race times are stored per track. The 3D scene in `apps/f1-3d.js` draws each circuit with its own sky/grass/asphalt theme, grandstands, pit complex, sponsor boards, cars, skid marks and particles; if three.js or WebGL is unavailable the same race falls back to the 2D view in `apps/arcade.js`.
+The F1 race has its own physics and renderer: four real-layout circuits built from OpenStreetMap circuit geometry — Kathmandu/Baku-style home street GP, Everest/Monza-style speed temple, Monsoon/Shanghai-style night GP, and Ridgeway/Sepang-style endurance loop (5.4–5.8 km each, 1–3 laps) — with start lights, DRS zones, ERS deployment (Shift) and five cameras (`C` cycles them).
+
+The car model is grip-circle based: lateral grip rises with downforce, throttle past the traction limit breaks the rear loose (RWD especially), the velocity heading lags the car heading so you can see and feel slip angle, ABS stops lock-ups, and braking, tyre temperature/wear (soft/medium/hard), fuel load and bodywork damage all feed back into lap time. Barriers are solid; `R` drops you back on the track but invalidates the lap.
+
+The setup screen saves RWD/AWD, TCS, ABS, racing line, tyre compound and race length in `localStorage` (`f1setup`). The HUD shows km/h, gear, a rev strip, S1/S2/S3 with best-sector deltas, last/best/optimal/predicted lap, tyre wear and temperature, fuel, damage and ERS, plus `LAST`/`BEST` race and lap records per track (`f1race2_*`, `f1lap2_*`).
+
+The 3D scene in `apps/f1-3d.js` draws each circuit with its own sky/grass/asphalt theme, grandstands, pit complex, sponsor boards, cars with clearcoat paint, wheel blur, brake glow and PMREM environment reflections, plus sun shadows that follow the player, clouds/stars, skid marks and particles. If three.js or WebGL is unavailable the same race falls back to the 2D view in `apps/arcade.js`.
 
 ## Notes
 
