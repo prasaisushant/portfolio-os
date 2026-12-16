@@ -120,12 +120,14 @@ It is automatically added to the desktop, dock, phone home screen, launcher (Alt
 Push an entry to `GAMES` in `apps/arcade.js`: `{ id, name, icon, color, desc, start(el, api) { …; return stop; } }`.
 `api.overlay(html)` shows an end screen, `api.menu()` goes back to the game list.
 
+The F1 race has its own physics and renderer: four wide, real-layout-inspired circuits built from OpenStreetMap circuit geometry — Kathmandu/Baku-style home street GP, Everest/Monza-style speed temple, Monsoon/Shanghai-style night GP, and Ridgeway/Sepang-style endurance loop (~32–35 km each at game scale, two laps per race) — with start lights, DRS zones, ERS deployment (Shift), tyre wear, car-to-car collisions and five cameras (`C` cycles them). Best lap and race times are stored per track. The 3D scene in `apps/f1-3d.js` draws each circuit with its own sky/grass/asphalt theme, grandstands, pit complex, sponsor boards, cars, skid marks and particles; if three.js or WebGL is unavailable the same race falls back to the 2D view in `apps/arcade.js`.
+
 ## Notes
 
 - `preview.html` is a single-file copy of everything (for viewers that open one file only). Regenerate it after edits with `python3 build-preview.py . preview.html`. Deploy the normal files; you don't need preview.html online.
 
 - 3D (race + Server Room) uses three.js, loaded on demand from jsDelivr. Without WebGL the race drops to the 2D view and the Server Room shows a list.
-- Tailwind comes from the Play CDN (fine for a portfolio). Colours are the Catppuccin Mocha palette in `index.html`.
+- Tailwind comes from the Play CDN (fine for a portfolio). Colours are a neutral GNOME/KDE-style dark palette with Breeze blue accent in `index.html`.
 - High scores and the chosen wallpaper are stored in the visitor's localStorage.
 - Phone (≤ 767px) gets a lock screen, app grid, full-screen apps and touch controls automatically.
 - Some sites refuse to load inside the Browser app (X-Frame-Options); the "open ↗" button covers that.
