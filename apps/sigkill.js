@@ -1,5 +1,5 @@
 /* apps/sigkill.js — SIGKILL, a small retro corridor shooter.
-   This file is tiny on purpose: it registers the desktop app and exposes window.RetroShooter.
+   This file is tiny on purpose: it exposes window.RetroShooter for the Arcade.
    The engine, art, sound and maps live in apps/sigkill/ and are only fetched the first time someone plays.
 
    Embedding (used by the Arcade, the desktop app, and anything else that wants a mission):
@@ -34,10 +34,5 @@ function start(opts = {}) {
 }
 window.RetroShooter = { start, preload: loadAll };
 
-if (window.OS && OS.app) OS.app({ id: 'sigkill', title: 'SIGKILL', icon: '👹', label: 'SIGKILL', sub: 'retro shooter', color: '#c0392b', order: 42, w: 900, h: 600, bodyCls: 'bg-crust',
-  render(b, win) {
-    b.style.position = 'relative'; b.style.overflow = 'hidden';
-    const h = start({ container: b, isActive: () => OS.isActive('sigkill'), onExit: () => OS.close('sigkill') });
-    win.addEventListener('close', () => h.stop());
-  } });
+// SIGKILL is played from the Arcade (see the 'sigkill' entry in apps/arcade.js); it has no desktop icon of its own.
 })();
