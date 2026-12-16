@@ -135,7 +135,7 @@ Z.audio = () => {
     const amb = c.createBiquadFilter(), ag = c.createGain(); amb.type = 'lowpass'; amb.frequency.value = 220; ag.gain.value = .05; noise().connect(amb); amb.connect(ag); ag.connect(master);
   };
   const T = () => A.ctx.currentTime;
-  const set = (p, v, k = .05) => p.setTargetAtTime(v, T(), k);
+  const set = (p, v, k = .05) => { if (isFinite(v)) p.setTargetAtTime(v, T(), k); };
   A.setVol = v => { A.vol = v; try { localStorage.setItem('azura_vol', v); } catch (e) {} if (master) set(master.gain, A.on ? v : 0); };
   A.toggle = () => { A.on = !A.on; if (master) set(master.gain, A.on ? A.vol : 0); return A.on; };
   // continuous sounds, called every frame

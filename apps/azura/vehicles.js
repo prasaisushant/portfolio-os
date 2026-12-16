@@ -164,7 +164,7 @@ Z.initVehicles = (G) => {
     if (src === G.player && v.ai && (v.ai.mode === 'police' || v.type === 'police') && G.wanted.level < 2) G.crime('copcar', v);
     if (v.hp <= 0 && !v.burn) { v.burn = v.kind === 'car' ? 3.5 : .01; v.burnSrc = src; if (v.ai && v.ai.mode !== 'player') v.ai.mode = 'none'; }
   };
-  G.explode = (x, y, z, power = 1, src = null) => {
+  G.explode = (x, y, z, power = 1, src = null, ignore = null) => {
     G.fx.boom(x, y, z, power); G.fx.decal(x, z, 'scorch', 3 * power);
     const camD = Math.hypot(G.cam.position.x - x, G.cam.position.z - z); G.A.boom(camD); G.shake(Z.clamp(1.2 - camD / 60, 0, 1) * power);
     const R = 8 * power;
@@ -175,7 +175,7 @@ Z.initVehicles = (G) => {
       G.hurt(hu, 220 * k * power, src, { force: [dx * 14 * k, 6 + 8 * k, dz * 14 * k], from: { x, z } });
     }
     for (const v of G.vehicles) {
-      if (v.wrecked && v.boomed) continue;
+      if ((v.wrecked && v.boomed) || v === ignore) continue;
       const d = Math.hypot(v.x - x, v.z - z, v.y - y); if (d > R * 1.3) continue;
       const k = 1 - d / (R * 1.3);
       G.damageVehicle(v, (v.kind === 'tank' ? 90 : 160) * k * power, src);
@@ -303,7 +303,7 @@ Z.initVehicles = (G) => {
     const slipF = Math.atan2(latF, Math.max(Math.abs(longF), 1.5));
     let FyF = Z.clamp(-CF * slipF, -gF, gF); FyF = Z.clamp(FyF, -m * .5 * Math.abs(latF) / dt, m * .5 * Math.abs(latF) / dt);
     const slipR = Math.atan2(vlR, Math.max(Math.abs(vf), 1.5));
-    let FyR = Z.clamp(-CR * slipR, -gR * 1.5, gR * 1.5); FyR = Z.clamp(FyR, -m * .5 * Math.abs(vlR) / dt, m * .5 * Math.abs(vlR) / dt);
+    let FyR = Z.clamp(-CR * slipR, -gR * 1.2, gR * 1.2); FyR = Z.clamp(FyR, -m * .5 * Math.abs(vlR) / dt, m * .5 * Math.abs(vlR) / dt);
     // longitudinal
     let Fx = 0;
     const eng = d.eng * (v.wrecked ? .3 : 1) * (v.boost || 1);
@@ -458,7 +458,7 @@ Z.initVehicles = (G) => {
 
   const updTank = (v, c, dt) => {
     const target = c.thr > 0 ? 10 * c.thr : c.brk > 0 ? -4.5 * c.brk : 0;
-    v.spd = Z.lerp(v.spd, target, Math.min(1, dt * (target === 0 ? 3 : 1.2)));
+    v.spd = Z.lerp(v.spd, target, Math.min(1, dt * (target === 0 ? 3 : 2)));
     v.h += c.steer * .8 * dt * (v.spd < -.5 ? -1 : 1);
     v.vx = Math.sin(v.h) * v.spd; v.vz = Math.cos(v.h) * v.spd; v.w = 0;
     v.x += v.vx * dt; v.z += v.vz * dt;
@@ -574,7 +574,7 @@ Z.initVehicles = (G) => {
         tv.set(L[0], L[1], L[2]).applyMatrix4(v.m.matrixWorld); lpos[n * 3] = tv.x; lpos[n * 3 + 1] = tv.y; lpos[n * 3 + 2] = tv.z;
         const brake = v.brk > 0 ? 1 : 0;
         if (L[3]) { lcol[n * 3] = lcol[n * 3 + 1] = night * .9; lcol[n * 3 + 2] = night * .75; }
-        else { const k = .15 + night * .5 + brake * .6; lcol[n * 3] = k; lcol[n * 3 + 1] = k * .05; lcol[n * 3 + 2] = k * .05; }
+        else { const k = .05 + night * .22 + brake * .35; lcol[n * 3] = k; lcol[n * 3 + 1] = k * .05; lcol[n * 3 + 2] = k * .05; }
         n++;
       }
     }

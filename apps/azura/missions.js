@@ -37,7 +37,7 @@ const race = (opts) => (G, M) => {
     const p = pts[pi], q = pts[pi + 1];
     const a = q ? Math.atan2(q.x - p.x, q.z - p.z) : h;
     ring = G.ring(p.x, p.z, a, p.finish ? '#ffffff' : '#3ff0e9');
-    if (q) ring2 = G.ring(q.x, q.z, a, '#3ff0e955');
+    if (q) ring2 = G.ring(q.x, q.z, a, '#3ff0e9', undefined, .3);
     M.target(p.x, p.z, true);
   };
   showCp();
@@ -340,7 +340,7 @@ Z.MISSIONS = [
       for (const [x, z] of [[V.x - 12, V.z - 6], [V.x + 12, V.z - 6], [V.x - 6, V.z - 15], [V.x + 6, V.z - 15], [B.x, B.z - 6]]) { const g = G.spawnArmed('guard', x, z, { weapon: 'pistol', hostile: true, alert: false, range: 20, hp: 70 }); M.own(g); guards.push(g); }
       let it = { x: V.x, z: V.z - 2, r: 3, onFoot: true, text: 'Set up the drill', fn: () => { if (phase !== 'enter') return; phase = 'drill'; it.hidden = true; G.setWanted(3, true); guards.forEach(g => g.alert = true); G.hud.msg('Scanner', 'Robbery in progress at Azura Bank. All units!', '📻'); } };
       G.interactables.push(it); M.own({ remove: () => { const i = G.interactables.indexOf(it); if (i >= 0) G.interactables.splice(i, 1); } });
-      const drillM = new THREE.Mesh(new G.THREE.BoxGeometry(.6, .6, 1.2), G.mat('#ffb300')); const THREE = G.THREE;
+      const drillM = new G.THREE.Mesh(new G.THREE.BoxGeometry(.6, .6, 1.2), G.mat('#ffb300'));
       let spawnT = 0;
       return {
         update(dt) {
@@ -406,7 +406,7 @@ Z.MISSIONS = [
             G.renderer.domElement.parentElement.appendChild(box);
             G.endShooter = () => back(false, 0);
             try {
-              handle = window.RetroShooter.start({ container: box, level: 'mission', onComplete: r => setTimeout(() => back(!!(r && r.won), r && r.score), 0), onExit: () => setTimeout(() => back(false, 0), 0) });
+              handle = window.RetroShooter.start({ container: box, level: 'mission', isActive: () => G.inShooter && OS.isActive('azura'), onComplete: r => setTimeout(() => back(!!(r && r.won), r && r.score), 0), onExit: () => setTimeout(() => back(false, 0), 0) });
             } catch (e) { console.warn(e); back(false, 0); result = { broken: true }; }
           }, 900);
         }).catch(() => { cv.style.filter = ''; result = { broken: true }; });

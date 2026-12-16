@@ -15,8 +15,8 @@ const loadAll = () => loading || (loading = FILES.reduce((p, f) => p.then(() => 
 
 OS.app({ id: 'azura', title: 'Port Azura', icon: '🌆', label: 'Port Azura', sub: 'open-world city', color: '#ff7a59', order: 41, w: 1120, h: 690, bodyCls: 'bg-crust',
   render(b, win) {
-    b.innerHTML = `<div data-root class="relative w-full h-full overflow-hidden select-none" style="background:#120f1f">
-      <div data-load class="absolute inset-0 grid place-items-center text-center" style="background:radial-gradient(ellipse at 50% 120%,#ff7a59 0%,#7b2d6b 35%,#120f1f 75%)">
+    b.innerHTML = `<div data-root style="position:relative;width:100%;height:100%;overflow:hidden;user-select:none;background:#120f1f">
+      <div data-load style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at 50% 120%,#ff7a59 0%,#7b2d6b 35%,#120f1f 75%)">
         <div><div style="font:900 44px/1 system-ui,sans-serif;letter-spacing:.08em;background:linear-gradient(#ffe08a,#ff7a59 60%,#e0457b);-webkit-background-clip:text;color:transparent">PORT AZURA</div>
         <div class="mt-3 font-mono text-[12px]" style="color:#f6d6ff">loading the city…</div>
         <div class="mt-3 mx-auto w-48 h-1 rounded-full overflow-hidden" style="background:#ffffff22"><div data-bar class="h-full" style="width:10%;background:#ffb36b;transition:width .3s"></div></div></div>

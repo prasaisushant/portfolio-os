@@ -84,7 +84,7 @@ Z.start = (THREE, root, win) => {
     <div data-tmr class="az-sh" style="display:none;margin-top:6px;font:900 ${22 * sm}px ui-monospace,monospace;color:#ffe08a"></div>
     <div data-msgs style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
   </div>
-  <div data-mm style="position:absolute;left:${14 * sm}px;bottom:${(coarse ? 150 : 14) * sm}px;width:${(mob ? 120 : 176)}px">
+  <div data-mm style="position:absolute;left:${14 * sm}px;bottom:${(coarse ? 185 : 14) * sm}px;width:${(mob ? 120 : 176)}px">
     <canvas data-mmc width="${mob ? 240 : 352}" height="${mob ? 240 : 352}" style="width:${mob ? 120 : 176}px;height:${mob ? 120 : 176}px;border-radius:50%;box-shadow:0 0 0 3px #0008,0 4px 16px #0008;display:block"></canvas>
     <div style="display:flex;gap:4px;margin-top:6px"><div style="flex:1;height:7px;border-radius:4px;background:#0008;overflow:hidden"><div data-hp style="height:100%;width:100%;background:linear-gradient(90deg,#3ddc84,#9dffb0)"></div></div><div style="flex:1;height:7px;border-radius:4px;background:#0008;overflow:hidden"><div data-ar style="height:100%;width:0%;background:linear-gradient(90deg,#3f8cff,#8fc0ff)"></div></div></div>
   </div>
@@ -135,9 +135,9 @@ Z.start = (THREE, root, win) => {
 
   /* ---------- markers (beams) ---------- */
   const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true); beamGeo.translate(0, .5, 0);
-  const beamMat = c => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(c) }, t: { value: 0 } },
+  const beamMat = c => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(c) }, t: { value: 0 }, k: { value: 1 } },
     vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 c; uniform float t; varying vec2 vU; void main(){ float a=(1.0-vU.y)*(0.55+0.15*sin(t*4.0+vU.y*12.0)); gl_FragColor=vec4(c*a,a); }' });
+    fragmentShader: 'uniform vec3 c; uniform float t, k; varying vec2 vU; void main(){ float a=(1.0-vU.y)*(0.5+0.15*sin(t*4.0+vU.y*12.0))*k; gl_FragColor=vec4(c*a,a); }' });
   const beams = new Set();
   G.beam = (x, z, color = '#ffd75e', o = {}) => {
     const m = new THREE.Mesh(beamGeo, beamMat(color)); const rad = o.r || 1.6, ht = o.h || 40; m.scale.set(rad, ht, rad);
@@ -147,8 +147,8 @@ Z.start = (THREE, root, win) => {
     b.set(x, z, o.y); beams.add(b); return b;
   };
   // ring checkpoint for races and stunts
-  G.ring = (x, z, h, color = '#3ff0e9', y) => {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(7, .45, 8, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }));
+  G.ring = (x, z, h, color = '#3ff0e9', y, op = .85) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(7, .45, 8, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
     m.position.set(x, (y ?? 0) + 6, z); m.rotation.y = h; scene.add(m);
     return { m, remove() { scene.remove(m); m.material.dispose(); m.geometry.dispose(); } };
   };
@@ -221,7 +221,7 @@ Z.start = (THREE, root, win) => {
       p.life -= dt; p.vy -= p.grav * dt;
       const sp = Math.hypot(p.vx, p.vy, p.vz), dx = p.vx / sp, dy = p.vy / sp, dz = p.vz / sp, step = sp * dt;
       const hit = G.rayHit(p.x, p.y, p.z, dx, dy, dz, step + .5, p.ignore);
-      if (hit.t <= step + .5 || p.life <= 0) { G.explode(hit.t <= step + .5 ? hit.x : p.x, hit.t <= step + .5 ? hit.y : p.y, hit.t <= step + .5 ? hit.z : p.z, p.power, p.src); p.dead = true; scene.remove(p.m); continue; }
+      if (hit.t <= step + .5 || p.life <= 0) { G.explode(hit.t <= step + .5 ? hit.x : p.x, hit.t <= step + .5 ? hit.y : p.y, hit.t <= step + .5 ? hit.z : p.z, p.power, p.src, p.ignore && p.ignore.kind ? p.ignore : null); p.dead = true; scene.remove(p.m); continue; }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.m.position.set(p.x, p.y, p.z); p.m.lookAt(p.x + dx, p.y + dy, p.z + dz);
       G.fx.smoke(p.x, p.y, p.z, .7, .35); G.fx.flame(p.x, p.y, p.z, .3);
     }
@@ -612,7 +612,7 @@ Z.start = (THREE, root, win) => {
         G.A.horn(k('KeyH') || (pad && pad.held(10)));
         if (k('KeyH') && G.wanted.level === 0) for (const h of G.humans) if (h.kind === 'ped' && Z.dist2(h.x, h.z, v.x, v.z) < 100 && Math.random() < dt * 2) G.scare(h, v, 3);
       } else if (v.kind === 'tank') {
-        pc.thr = Math.max(0, mz); pc.brk = Math.max(0, -mz); pc.steer = -mx; pc.aimYaw = G.yaw + Math.PI; pc.aimPitch = -G.pitch + .15;
+        pc.thr = Math.max(0, mz); pc.brk = Math.max(0, -mz); pc.steer = -mx; pc.aimYaw = G.yaw + Math.PI; pc.aimPitch = -G.pitch + .32;
         if (firing && v.cool <= 0) { v.cool = 1.4; const fy = v.h + v.tYaw, tp = v.tPitch; const dx = Math.sin(fy) * Math.cos(tp), dy = Math.sin(tp), dz = Math.cos(fy) * Math.cos(tp); G.spawnProjectile(v.x + dx * 5, v.y + 2.1 + dy * 5, v.z + dz * 5, dx, dy, dz, 120, P, { power: 1.4, grav: 3, ignore: v, snd: 'cannon' }); G.shake(.4); G.fx.boom(v.x + dx * 5.5, v.y + 2.1, v.z + dz * 5.5, .25); v.body.position.z = -.25; }
         v.body.position.z = Z.lerp(v.body.position.z, 0, dt * 4);
       } else if (v.kind === 'heli') {
@@ -633,11 +633,11 @@ Z.start = (THREE, root, win) => {
       G.playerControls = pc;
       P.x = v.x; P.z = v.z; P.y = v.y; P.vx = v.vx; P.vz = v.vz;
       // engine sound
-      if (v.kind === 'car') { const sp = v.speed, gears = [0, 10, 19, 28, 38, 50, 80], gi = Math.max(1, gears.findIndex(g => g > sp)); const lo = gears[gi - 1], hi = gears[gi], rpm = Z.clamp((sp - lo) / (hi - lo), 0, 1) * .7 + .3 + (v.slip > .8 ? .2 : 0); G.A.engine(rpm, pc.thr, v.type === 'van' ? 'van' : 'car'); G.A.screech(v.slip > .5 ? (v.slip - .5) * 1.2 : 0); }
-      else if (v.kind === 'tank') { G.A.engine(.3 + Math.abs(v.spd) / 10 * .6, pc.thr + pc.brk, 'tank'); G.A.screech(0); }
+      if (v.kind === 'car') { const sp = v.speed || 0, gears = [0, 10, 19, 28, 38, 50, 80], gi = Math.max(1, gears.findIndex(g => g > sp)); const lo = gears[gi - 1], hi = gears[gi], rpm = Z.clamp((sp - lo) / (hi - lo), 0, 1) * .7 + .3 + (v.slip > .8 ? .2 : 0); G.A.engine(rpm, pc.thr, v.type === 'van' ? 'van' : 'car'); G.A.screech(v.slip > .5 ? (v.slip - .5) * 1.2 : 0); }
+      else if (v.kind === 'tank') { G.A.engine(.3 + Math.abs(v.spd || 0) / 10 * .6, pc.thr + pc.brk, 'tank'); G.A.screech(0); }
       else { G.A.engine(0, 0); G.A.screech(0); }
       G.A.rotor(v.kind === 'heli' ? v.spin : v.kind === 'plane' ? v.thrL * .6 : 0, v.kind === 'plane' ? 40 : 14);
-      G.A.wind(v.kind === 'plane' || v.kind === 'heli' ? v.speed / 70 : v.speed / 80);
+      G.A.wind((v.speed || 0) / (v.kind === 'plane' || v.kind === 'heli' ? 70 : 80));
       P.aiming = false;
       return { x: lx, y: ly };
     }
@@ -754,6 +754,7 @@ Z.start = (THREE, root, win) => {
     const v = P.car;
     $('veh').style.display = v ? 'block' : 'none';
     if (v) { $('vn').textContent = v.def.name; $('spd').textContent = Math.round(v.speed * 3.6); $('vhp').style.width = Z.clamp(v.hp / v.maxHp * 100, 0, 100) + '%'; $('alt').textContent = v.kind === 'heli' || v.kind === 'plane' ? `ALT ${Math.round(v.y)} m${v.kind === 'plane' ? ` · THR ${Math.round(v.thrL * 100)}%` : ''}` : ''; }
+    if (G.touchUI) { const air = v && v.kind === 'heli'; G.touchUI.up.style.display = G.touchUI.dn.style.display = air ? 'grid' : 'none'; }
     $('xh').style.display = (!v && d.melee) || G.dead ? 'none' : (!v || v.kind !== 'car') ? 'block' : 'none';
   };
 
@@ -781,10 +782,10 @@ Z.start = (THREE, root, win) => {
     btn('JUMP', 112, 40, 62, () => { t.jump = true; t.jumpHit = true; }, () => t.jump = false);
     btn('🚗', 24, 30, 62, () => t.enter = true);
     btn('AIM', 112, 120, 52, () => { t.aim = !t.aim; }, null);
-    btn('⇄', 30, 200, 46, () => t.next = true);
+    btn('⇄', 186, 176, 46, () => t.next = true);
     const up = btn('▲', 180, 110, 50, () => t.up = true, () => t.up = false), dn = btn('▼', 180, 50, 50, () => t.down = true, () => t.down = false);
     const act = btn('E', 112, 190, 56, () => t.act = true); act.style.display = 'none';
-    const cb = btn('🎥', 86, 260, 40, () => { G.camMode = G.camMode === 'tp' ? 'fp' : 'tp'; });
+    const cb = btn('🎥', 0, 0, 40, () => { G.camMode = G.camMode === 'tp' ? 'fp' : 'tp'; }); cb.style.cssText += 'right:auto;bottom:auto;left:calc(50% + 28px);top:8px';
     const pb = document.createElement('div'); pb.className = 'az-tb'; pb.style.cssText += 'right:auto;left:50%;top:8px;bottom:auto;width:40px;height:40px;transform:translateX(-50%)'; pb.textContent = '❚❚'; T.appendChild(pb); pb.addEventListener('pointerdown', e => { e.stopPropagation(); setPause(true); });
     G.touchUI = { act, up, dn, fire, root: T };
   }
@@ -883,7 +884,7 @@ Z.start = (THREE, root, win) => {
     if (G.started && !active && !G.paused) setPause(true);
     if (G.inShooter) { I.endFrame(); return; }
     frames++; fpsT += dt; if (fpsT > 1) { G.fps = frames / fpsT; frames = 0; fpsT = 0; }
-    if (!G.paused) {
+    if (!G.paused) try {
       I.pollPad();
       if (I.hit('Escape') || I.hit('KeyP') || (I.pad && I.pad.hit(9))) { setPause(true); I.endFrame(); return; }
       G.time += dt;
@@ -907,17 +908,17 @@ Z.start = (THREE, root, win) => {
       updPickups(dt); updInteract(); manageSpawns(dt);
       updCamera(dt, look);
       G.fx.update(dt);
-      for (const b of beams) b.m.material.uniforms.t.value = G.time;
+      for (const b of beams) { const u = b.m.material.uniforms; u.t.value = G.time; u.k.value = Z.clamp((Math.hypot(b.x - cam.position.x, b.z - cam.position.z) - 3) / 14, .12, 1); }
       for (const b of W.boats) { b.ph += dt; b.m.position.y = -1.2 + Math.sin(b.ph) * .15; b.m.rotation.z = Math.sin(b.ph * .8) * .04; }
       W.water.material.bumpMap.offset.set(G.time * .01, G.time * .006);
       drawMinimap(dt); updHud(dt);
       saveT += dt; if (saveT > 20) { saveT = 0; G.persist(); }
-    } else { G.A.siren(0, 0); }
+    } catch (e) { if (!G._errT || G.time - G._errT > 5) { console.error(e); G._errT = G.time; } } else { G.A.siren(0, 0); }
     I.endFrame();
     // lighting for the time of day
     sky.set(G.clock, tv.set(P.x, 0, P.z));
     const n = sky.night;
-    for (const m of W.nightMats) m.emissiveIntensity = (m.userData.glow ? .25 + n * 1.2 : n * 1.15);
+    for (const m of W.nightMats) m.emissiveIntensity = (m.userData.glow ? .25 + n * 1.2 : n * (m === W.mat.shop ? .55 : .7));
     W.lampGlow.material.opacity = n; W.lampPool.material.opacity = n * .55; W.mat.lampHead.color.setScalar(.5 + n * 1.5); W.mat.neon.color.setScalar(.35 + n * .9);
     renderer.toneMappingExposure = 1.0 + n * .25;
     if (Math.abs(G.clock - envT) > .5 && Math.abs(G.clock - envT) < 23.5) { envT = G.clock; refreshEnv(); }
