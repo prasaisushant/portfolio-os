@@ -28,7 +28,7 @@ OS.F1_3D = (THREE, T, el) => {
   const nrm = i => [-Math.sin(T.head[i]), Math.cos(T.head[i])];
   const _turn = i => { let d = T.head[(i + 8) % N] - T.head[(i - 8 + N) % N]; return Math.atan2(Math.sin(d), Math.cos(d)); }; // + = left turn
   const rnd = (a, b) => a + Math.random() * (b - a);
-  let frame = 0;
+  let frame = 0, clock = 0; // clock advances in 60 Hz frame units, so animations keep the same speed at any frame rate
   const glsl = v => { const h = typeof v === 'number' ? v : parseInt(String(v).replace('#', ''), 16); return `vec3(${(((h >> 16) & 255) / 255).toFixed(3)},${(((h >> 8) & 255) / 255).toFixed(3)},${((h & 255) / 255).toFixed(3)})`; };
 
   /* ---------- canvas textures ---------- */
@@ -286,10 +286,10 @@ OS.F1_3D = (THREE, T, el) => {
   const crowdMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 3.8, 2.6), new THREE.MeshLambertMaterial(), crowd.length);
   const M4 = new THREE.Matrix4(), col3 = new THREE.Color(), v3 = new THREE.Vector3();
   const paintCrowd = () => crowd.forEach((p, i) => {
-    v3.set(p.x, p.y + Math.sin(frame * .09 + p.ph) * 1.6, p.z).applyMatrix4(p.g.matrixWorld);
+    v3.set(p.x, p.y + Math.sin(clock * .09 + p.ph) * 1.6, p.z).applyMatrix4(p.g.matrixWorld);
     M4.makeTranslation(v3.x, v3.y, v3.z); crowdMesh.setMatrixAt(i, M4);
-    crowdMesh.setColorAt(i, col3.set(crowdCols[i % crowdCols.length]));
   });
+  crowd.forEach((_, i) => crowdMesh.setColorAt(i, col3.set(crowdCols[i % crowdCols.length])));
   paintCrowd(); crowdMesh.instanceMatrix.needsUpdate = true; scene.add(crowdMesh);
 
   /* pit complex */
@@ -385,6 +385,37 @@ OS.F1_3D = (THREE, T, el) => {
     }
   }
 
+  /* ---------- static mesh merge ----------
+     Each car was ~130 separate meshes (every box, wing and wishbone its own draw call, twice with
+     shadows), so five cars cost ~650 draw calls a frame. Children of one parent that never move on
+     their own are baked into one mesh per material; what animates (wheels, DRS flap, helmet) is left out. */
+  const mergeStatic = (parent, skip = new Set()) => {
+    const byMat = new Map();
+    parent.children.slice().forEach(o => {
+      if (!o.isMesh || o.isInstancedMesh || skip.has(o) || Array.isArray(o.material)) return;
+      o.updateMatrix();
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      g.applyMatrix4(o.matrix);
+      if (!byMat.has(o.material)) byMat.set(o.material, []);
+      byMat.get(o.material).push([o, g]);
+    });
+    byMat.forEach((list, mat) => {
+      if (list.length < 2) { list[0][1].dispose(); return; }
+      const names = ['position', 'normal', 'uv'].filter(n => list.every(([, g]) => g.attributes[n]));
+      const total = list.reduce((a, [, g]) => a + g.attributes.position.count, 0), geo = new THREE.BufferGeometry();
+      names.forEach(n => {
+        const size = list[0][1].attributes[n].itemSize, arr = new Float32Array(total * size); let at = 0;
+        list.forEach(([, g]) => { arr.set(g.attributes[n].array, at); at += g.attributes[n].count * size; });
+        geo.setAttribute(n, new THREE.BufferAttribute(arr, size));
+      });
+      geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = list.some(([o]) => o.castShadow); m.receiveShadow = list.some(([o]) => o.receiveShadow);
+      list.forEach(([o, g]) => { parent.remove(o); o.geometry.dispose(); g.dispose(); });
+      parent.add(m);
+    });
+  };
+
   /* ---------- car model ---------- */
   const tyreMat = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: .95 });
   const rimMat = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: .38, metalness: .65 });
@@ -460,6 +491,7 @@ OS.F1_3D = (THREE, T, el) => {
     const black = carbon;
     const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); g.add(mesh); return mesh; };
     const compCol = { soft: 0xd0182c, medium: 0xd8b74a, hard: 0xbfc4cc }[c.compKey] || 0xd8b74a;
+    const bandMat = new THREE.MeshBasicMaterial({ color: compCol, side: THREE.DoubleSide }); // one per car so both sidewall rings merge
 
     /* --- floor: wide ground-effect underbody with plank and fences --- */
     add(tapered(8.2, .26, 10.7, .26, 21.6, black), -1.4, .56, 0);
@@ -503,13 +535,13 @@ OS.F1_3D = (THREE, T, el) => {
         { x: -3.8, w: 1.14, h: 1.40, y: 2.68 },
         { x: -5.9, w: .82, h: .92, y: 2.60 },
         { x: -6.8, w: .68, h: .74, y: 2.56 }
-      ], paint, sd * 3.34));
+      ], paint, sd * 3.34), 0, 0, 0); // position was missing (NaN), so the sidepods never rendered
       add(loft([
         { x: 3.3, w: .34, h: .07, y: 3.46 },
         { x: 1.2, w: .52, h: .07, y: 3.68 },
         { x: -1.4, w: .52, h: .07, y: 3.66 },
         { x: -3.6, w: .38, h: .07, y: 3.38 }
-      ], accent, sd * 3.34));
+      ], accent, sd * 3.34), 0, 0, 0);
       box(g, dark, .20, 1.12, .92, 3.98, 2.78, sd * 3.34);                    // inlet mouth
       box(g, accent, 7.6, .06, .24, -.6, 3.66, sd * 3.34);                    // top highlight strip
       box(g, black, 3.4, .06, .20, -4.2, 2.86, sd * 4.02);
@@ -627,21 +659,24 @@ OS.F1_3D = (THREE, T, el) => {
         const face = new THREE.Mesh(new THREE.CircleGeometry(r * .60, 22), rimFaceMat);
         face.position.z = side * (w / 2 - .01); if (side < 0) face.rotation.y = Math.PI; spinG.add(face);
         /* compound ring on the sidewall */
-        const band = new THREE.Mesh(new THREE.RingGeometry(r * .79, r * .90, 26), new THREE.MeshBasicMaterial({ color: compCol, side: THREE.DoubleSide }));
+        const band = new THREE.Mesh(new THREE.RingGeometry(r * .79, r * .90, 26), bandMat);
         band.position.z = side * (w / 2 + .015); if (side < 0) band.rotation.y = Math.PI; spinG.add(band);
       });
       const blur = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, w * 1.02, 22, 1, true), blurMat);
       blur.rotation.x = Math.PI / 2; blur.visible = false; spinG.add(blur);
-      const glow = new THREE.Sprite(brakeGlow.clone()); glow.scale.set(4.5, 4.5, 1); glow.position.set(0, 0, 0); spinG.add(glow);
+      const glow = new THREE.Sprite(brakeGlow.clone()); glow.scale.set(4.5, 4.5, 1); glow.position.set(0, 0, 0); glow.visible = false; spinG.add(glow);
+      tyre.castShadow = barrel.castShadow = !mob;
+      mergeStatic(spinG, new Set([disc, blur]));
       g.add(steerG);
       wheels.push({ spinG, disc, blur, glow }); if (front) fronts.push(steerG);
     });
 
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(32, 14.5), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .32, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = .05; shadow.visible = mob; g.add(shadow);
-    if (!c.player) { const lb = label(c.drv); lb.scale.set(22, 5.5, 1); lb.position.y = 9; g.add(lb); }
-    g.userData = { wheels, fronts, helmet, visor, flap, exhaust, accel: 0, blurMat };
+    let lb = null; if (!c.player) { lb = label(c.drv); lb.scale.set(22, 5.5, 1); lb.position.y = 9; g.add(lb); }
     g.traverse(o => { if (o.isMesh && o !== shadow) o.castShadow = !mob; });
+    mergeStatic(g, new Set([helmet, visor, flap, shadow]));
+    g.userData = { wheels, fronts, helmet, visor, flap, exhaust, label: lb, accel: 0, blurMat };
     scene.add(g); return g;
   };
 
@@ -649,12 +684,12 @@ OS.F1_3D = (THREE, T, el) => {
 
   /* ---------- effects: skids, smoke, sparks ---------- */
   const MAXSKID = 900, skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.4, 1.6), new THREE.MeshBasicMaterial({ color: 0x101010, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide }), MAXSKID);
-  let skidAt = 0; const dummy = new THREE.Object3D(); dummy.rotation.order = 'YXZ';
+  let skidAt = 0, skidDirty = false; const dummy = new THREE.Object3D(); dummy.rotation.order = 'YXZ';
   for (let i = 0; i < MAXSKID; i++) { dummy.position.set(0, -500, 0); dummy.updateMatrix(); skids.setMatrixAt(i, dummy.matrix); }
   skids.instanceMatrix.needsUpdate = true; scene.add(skids);
   const dropSkid = (x, y, a) => {
     dummy.position.set(x, .68, y); dummy.rotation.set(-Math.PI / 2, -a, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-    skids.setMatrixAt(skidAt % MAXSKID, dummy.matrix); skidAt++; skids.instanceMatrix.needsUpdate = true;
+    skids.setMatrixAt(skidAt % MAXSKID, dummy.matrix); skidAt++; skidDirty = true; // uploaded once per frame in render()
   };
   const particleTex = canvasTex(64, 64, (g, w) => { const gr = g.createRadialGradient(32, 32, 1, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.45, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
   const parts = (n, size, color, additive) => {
@@ -708,9 +743,9 @@ OS.F1_3D = (THREE, T, el) => {
     cycleCam() { camMode = (camMode + 1) % CAMS.length; first = true; return CAMS[camMode].n; },
     setCam(i) { if (CAMS[i]) { camMode = i; first = true; } return CAMS[camMode].n; },
     cams: CAMS.map(c => c.n),
-    render(G) {
+    render(G, dt0 = 1) {
       fit(); frame++;
-      const dt = 1;
+      const dt = Math.max(.25, Math.min(3, dt0)); clock += dt; // dt in 60 Hz frames, as passed by the sim loop
       G.cars.forEach(c => {
         let m = models.get(c); if (!m) { m = makeCar(c); models.set(c, m); }
         const u = m.userData, fx = Math.cos(c.a), fz = Math.sin(c.a);
@@ -721,8 +756,8 @@ OS.F1_3D = (THREE, T, el) => {
           w.spinG.rotation.z -= c.v * (i > 1 ? .42 : .45) * dt;
           w.disc.visible = !!c.braking;
           w.blur.visible = spd > 2.2;
-          w.glow.material.opacity = glowK * .5;
-          w.glow.scale.setScalar(4.5 + glowK * 3.5);
+          w.glow.visible = glowK > 0; // an invisible-but-drawn additive sprite still costs a draw call
+          if (glowK > 0) { w.glow.material.opacity = glowK * .5; w.glow.scale.setScalar(4.5 + glowK * 3.5); }
         });
         u.blurMat.opacity = Math.min(.55, Math.max(0, (spd - 2.2) / 8) * .55);
         u.fronts.forEach(w => w.rotation.y = -(c.steer || 0) * .38); // +steer = right turn = negative yaw in three.js
@@ -731,16 +766,17 @@ OS.F1_3D = (THREE, T, el) => {
         u.flap.rotation.z = c.drs ? -.25 : 0;
         u.accel = ((c.boost || 0) > .05 && c.throttle) ? 1 : 0;
         u.exhaust.visible = u.accel > 0;
-        if (u.accel) u.exhaust.material.opacity = .55 + Math.sin(frame * .8 + c.idx) * .2;
+        if (u.accel) u.exhaust.material.opacity = .55 + Math.sin(clock * .8 + c.idx) * .2;
         if (c.braking || (c.slip > .28 && c.v > 2)) {
           const bx = c.x - fx * 11, by = c.y - fz * 11;
           dropSkid(bx + fz * 5.5, by - fx * 5.5, c.a); dropSkid(bx - fz * 5.5, by + fx * 5.5, c.a);
           if (c.offTrack || c.slip > .45) for (let k = 0; k < 2; k++) emit(smoke, bx + rnd(-8, 8), 2, by + rnd(-8, 8), rnd(-1, 1), rnd(1, 3), rnd(-1, 1), rnd(25, 50));
         }
         if (c.hit && performance.now() - c.hit < 180) for (let k = 0; k < 3; k++) emit(sparks, c.x + rnd(-6, 6), 3, c.y + rnd(-6, 6), rnd(-4, 4), rnd(2, 7), rnd(-4, 4), rnd(10, 22));
-        const lb = m.children[m.children.length - 1];
-        if (!c.player && lb.isSprite) lb.visible = Math.hypot(c.x - G.me.x, c.y - G.me.y) > 65 && camMode !== 2 && camMode !== 3;
+        const lb = u.label;
+        if (lb) lb.visible = Math.hypot(c.x - G.me.x, c.y - G.me.y) > 65 && camMode !== 2 && camMode !== 3;
       });
+      if (skidDirty) { skids.instanceMatrix.needsUpdate = true; skidDirty = false; }
       if (frame % 8 === 0) { paintCrowd(); crowdMesh.instanceMatrix.needsUpdate = true; }
       updateParts(smoke, dt, .012); updateParts(sparks, dt, -.16);
       lights.forEach((l, i) => l.material.color.setHex(G.phase === 'lights' && i < G.lights ? 0xff2030 : 0x3a1418));
@@ -749,15 +785,15 @@ OS.F1_3D = (THREE, T, el) => {
         const i = (me.idx + 70) % N, p = P[i], n = nrm(i);
         tmp.set(p[0] + n[0] * (HW + 34), 46, p[1] + n[1] * (HW + 34));
       } else if (camMode === 5) {
-        tmp.set(me.x + Math.cos(frame * .012) * 190, 190, me.y + Math.sin(frame * .012) * 190);
+        tmp.set(me.x + Math.cos(clock * .012) * 190, 190, me.y + Math.sin(clock * .012) * 190);
       } else if (C.cockpit) {
         tmp.set(me.x + fx * .8, 4.58, me.y + fz * .8);
       } else if (C.showroom) {
-        const r = 50, a = 1.15 + frame * .0018;
+        const r = 50, a = 1.15 + clock * .0018;
         tmp.set(me.x + Math.cos(a) * r, 5.0, me.y + Math.sin(a) * r);
       } else tmp.set(me.x - fx * C.back, C.up, me.y - fz * C.back);
       const damp = camMode < 2 ? C.damp + Math.min(.34, sp * .022) : C.damp;
-      if (first) { cp.copy(tmp); first = false; } else cp.lerp(tmp, damp);
+      if (first) { cp.copy(tmp); first = false; } else cp.lerp(tmp, 1 - Math.pow(1 - Math.min(.99, damp), dt)); // same follow speed at 30, 60 or 144 fps
       if (C.cockpit) lk.set(me.x + fx * C.ahead, C.ly, me.y + fz * C.ahead);
       else if (C.showroom) lk.set(me.x, 3.1, me.y);
       else lk.set(me.x + fx * C.ahead, C.ly, me.y + fz * C.ahead);

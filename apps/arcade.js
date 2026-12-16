@@ -801,9 +801,9 @@ function f1Game(el, api, tid) {
   const rr = (x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
   const panel = (x, y, w, h, a = .78) => { rr(x, y, w, h, 10); ctx.fillStyle = `rgba(17,17,27,${a})`; ctx.fill(); ctx.strokeStyle = 'rgba(108,182,255,.20)'; ctx.lineWidth = 1; ctx.stroke(); };
   const bar = (x, y, w, h, v, col) => { rr(x, y, w, h, h / 2); ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fill(); const q = Math.max(0, Math.min(1, v)) * w; if (q > 1) { rr(x, y, q, h, h / 2); ctx.fillStyle = col; ctx.fill(); } };
-  const draw = () => {
+  const draw = (dt = 1) => {
     const { W, H } = st, me = G.me;
-    if (r3d) { try { r3d.render(G); } catch (e) { console.error(e); } ctx.clearRect(0, 0, W, H); } else {
+    if (r3d) { try { r3d.render(G, dt); } catch (e) { console.error(e); } ctx.clearRect(0, 0, W, H); } else {
       const sc = Math.max(.55, Math.min(1.1, Math.min(W, H) / 560)) * (1 - Math.min(.12, me.v / 9.7 * .12));
       const camX = me.x + Math.cos(me.a) * 60, camY = me.y + Math.sin(me.a) * 60;
       ctx.fillStyle = TH.grass || '#2f6b32'; ctx.fillRect(0, 0, W, H);
@@ -933,7 +933,14 @@ function f1Game(el, api, tid) {
   if (OS.F1_3D && OS.three) OS.three().then(THREE => { if (!alive) return; try { r3d = OS.F1_3D(THREE, T, el); cv.style.pointerEvents = 'none'; camBtn.classList.remove('hidden'); camBtn.children[0].textContent = r3d.camName(); } catch (e) { console.warn('3D unavailable, using 2D', e); } loading.remove(); }).catch(() => loading.remove());
   else loading.remove();
   reset(); let alive = true, last = now();
-  (function loop() { if (!alive) return; const t = now(), dt = Math.min(3, (t - last) / 16.67); last = t; step(dt); draw(); requestAnimationFrame(loop); })();
+  (function loop() {
+    if (!alive) return;
+    const t = now(), dt = Math.min(3, (t - last) / 16.67); last = t;
+    // minimised: hold the race instead of simulating and rendering a WebGL scene nobody can see
+    const win = el.closest('.win') || OS.wins.arcade;
+    if (!(win && win.classList.contains('min'))) { step(dt); draw(dt); }
+    requestAnimationFrame(loop);
+  })();
   api.expose({ get G() { return G; }, step, draw, T, touch, get r3d() { return r3d; } });
   return () => { alive = false; ro.disconnect(); removeEventListener('keydown', ck); r3d && r3d.dispose(); };
 }
